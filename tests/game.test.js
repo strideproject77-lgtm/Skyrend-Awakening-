@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CORES } from '../src/data.js';
-import { newProfile, gainXp, xpToNext, buyCore, spendPoint } from '../src/combat.js';
+import { newProfile, gainXp, xpToNext, buyCore, spendPoint, upgradeGear, gearCost, derived, normalizeProfile } from '../src/combat.js';
+import { WORLD, islandAt } from '../src/world.js';
+import { SETTLEMENTS } from '../src/atlas.js';
 import { createGame, update, attack, useSkill, hurtEnemy, startQuest, jump } from '../src/game.js';
 import { derived } from '../src/combat.js';
 import { NPCS, updateNpcs } from '../src/map.js';
@@ -22,10 +24,10 @@ test('cores need level and coins', () => {
   assert.equal(buyCore(p, 'frost'), 'bought');
   assert.equal(p.coins, 0);
 });
-test('quest completes after five defeats', () => {
+test('regional quest completes after eight defeats', () => {
   const game = createGame(newProfile());
   startQuest(game, 'azure');
-  game.enemies.filter(e => e.island === 'azure' && !e.boss).slice(0, 5).forEach(e => hurtEnemy(game, e, 1e6));
+  game.enemies.filter(e => e.island === 'azure' && !e.boss).slice(0, 8).forEach(e => hurtEnemy(game, e, 1e6));
   assert.equal(game.profile.quest, null);
   assert.ok(game.profile.coins > 100);
 });
@@ -82,4 +84,39 @@ test('village NPCs patrol within a small radius of their home positions', () => 
   updateNpcs(1 / 30, 4);
   assert.ok(Math.hypot(npc.x - homeX, npc.y - homeY) <= 26);
   assert.ok(Number.isFinite(npc.facing));
+});
+
+test('equipment upgrades spend coins and improve derived combat stats', () => {
+  const p = newProfile();
+  p.coins = 5000;
+  const before = derived(p);
+  const cost = gearCost(p, 'weapon');
+  assert.equal(upgradeGear(p, 'weapon'), 'upgraded');
+  assert.equal(p.coins, 5000 - cost);
+  assert.ok(derived(p).melee > before.melee);
+  assert.equal(upgradeGear(p, 'invalid'), 'unknown');
+});
+test('legacy saves receive default gear without losing progression', () => {
+  const p = normalizeProfile({fighter:'blade',level:12,coins:420,stats:{strength:2},owned:['ember'],core:'ember'});
+  assert.equal(p.level,12);
+  assert.equal(p.coins,420);
+  assert.deepEqual(p.gear,{weapon:0,armor:0,charm:0});
+});
+test('world atlas contains multiple settlements across all six islands', () => {
+  assert.equal(WORLD.islands.length,6);
+  assert.ok(WORLD.width >= 16000 && WORLD.height >= 12000);
+  for(const island of WORLD.islands){
+    const places=SETTLEMENTS.filter(s=>s.island===island.id);
+    assert.ok(places.length>=4,island.id+' should have several points of interest');
+    assert.ok(islandAt(island.x,island.y));
+  }
+});
+test('enemy population includes elite patrols and a guardian on every island', () => {
+  const game=createGame(newProfile());
+  for(const island of WORLD.islands){
+    const enemies=game.enemies.filter(e=>e.island===island.id);
+    assert.ok(enemies.length>=19);
+    assert.ok(enemies.some(e=>e.boss));
+    assert.ok(enemies.some(e=>e.elite));
+  }
 });
