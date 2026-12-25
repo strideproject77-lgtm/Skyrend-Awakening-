@@ -6,13 +6,16 @@ Skyrend: Awakening is an original anime-style open-world action RPG.
 
 ## What is playable now
 
+- Full 3D world (three.js) with third-person camera, jumping and toon-shaded anime fighters.
 - Three anime-style fighters (Kaito, Riku, Yuna) with their own stats and weapons.
 - Five Soul Cores (Ember, Frost, Volt, Gravity, Dragon), three skills each.
 - Melee combo, dash, levels, stat points, coins and a Core dealer.
 - Six islands with enemies, a boss each and repeatable quests.
 - Boat travel, minimap, world map fast travel and local save.
 
-Controls: WASD move, J/Space attack, Shift dash, 1-3 skills, E talk, M map. Touch controls are on screen.
+Controls: WASD move, drag or Q/R to turn the camera, J attack, Space jump, Shift dash, 1-3 skills, E talk, M map. Touch controls are on screen.
+
+Updates: every push to `main` redeploys the same web link. Android and iOS builds run only when started manually from the Actions tab.
 
 Single player only for now. Online multiplayer and audio are not built yet.
 
@@ -39,7 +42,7 @@ cd android
 ./gradlew assembleDebug
 ```
 
-The GitHub Actions Android workflow performs this on every push to `main` and uploads the debug APK artifact.
+The GitHub Actions Android workflow performs this when started manually and uploads the debug APK artifact.
 
 ## iOS
 

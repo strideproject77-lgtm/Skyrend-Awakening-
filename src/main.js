@@ -2,16 +2,16 @@
 import { WORLD, REGIONS, islandAt, distance } from './world.js';
 import { CORES, FIGHTERS, STATS } from './data.js';
 import { newProfile, derived, xpToNext, spendPoint, buyCore } from './combat.js';
-import { createGame, update, attack, dash, useSkill, startQuest } from './game.js';
-import { draw, drawMap, NPCS } from './render.js';
-import { drawFighter } from './art.js';
+import { createGame, update, attack, dash, jump, useSkill, startQuest } from './game.js';
+import { drawMap, NPCS } from './map.js';
+import { createScene } from './scene.js';
 import './style.css';
 
 const SAVE = 'skyrend-save-v1';
 const $ = s => document.querySelector(s);
-const canvas = $('#world'), ctx = canvas.getContext('2d');
+const canvas = $('#world');
+const scene = createScene(canvas, $('#labels'));
 const mini = $('#minimap'), miniCtx = mini.getContext('2d');
-const view = { width: innerWidth, height: innerHeight, zoom: 1, camera: { x: 0, y: 0 } };
 const keys = new Set(), touch = { x: 0, y: 0 };
 let game = null, last = 0, paused = true, toastTimer = 0, attackHeld = false, saveClock = 0;
 
@@ -28,19 +28,12 @@ function notify(message) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
 }
 
-function resize() {
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  view.width = innerWidth; view.height = innerHeight;
-  view.zoom = Math.max(.55, Math.min(1, Math.min(innerWidth, innerHeight) / 620));
-  canvas.width = Math.round(view.width * dpr); canvas.height = Math.round(view.height * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-}
+const resize = () => scene.resize(innerWidth, innerHeight);
 addEventListener('resize', resize);
 
 function start(profile) {
   game = createGame(profile, { notify, changed: () => { save(); buildSkills(); } });
-  view.camera.x = game.player.x - view.width / view.zoom / 2;
-  view.camera.y = game.player.y - view.height / view.zoom / 2;
+  scene.view.yaw = Math.PI;
   closePanel(); buildSkills(); save();
   notify('Talk to the Quest Master to begin!');
 }
@@ -55,12 +48,8 @@ $('#closePanel').onclick = () => { if (game) closePanel(); };
 
 function chooseFighter() {
   openPanel('Choose your fighter', `<div class="cards">${Object.entries(FIGHTERS).map(([id, f]) =>
-    `<button class="card" data-fighter="${id}"><canvas width="120" height="130" data-face="${id}"></canvas><b>${f.name}</b><small>${f.title}</small><small>HP ${f.hp} · SPD ${f.speed} · ATK ${f.melee}</small></button>`).join('')}</div>`);
+    `<button class="card" data-fighter="${id}"><img src="${scene.portrait(f)}" alt="${f.name}"><b>${f.name}</b><small>${f.title}</small><small>HP ${f.hp} · SPD ${f.speed} · ATK ${f.melee}</small></button>`).join('')}</div>`);
   $('#closePanel').hidden = true;
-  document.querySelectorAll('[data-face]').forEach(c => {
-    const f = FIGHTERS[c.dataset.face];
-    drawFighter(c.getContext('2d'), { x: 60, y: 96, t: 1, hair: f.hair, coat: f.coat, weapon: f.weapon, scale: 1.4 });
-  });
   document.querySelectorAll('[data-fighter]').forEach(b => b.onclick = () => { $('#closePanel').hidden = false; start(newProfile(b.dataset.fighter)); });
 }
 
@@ -104,7 +93,7 @@ function mapPanel() {
   drawMap($('#bigmap').getContext('2d'), game, 640, 480, true);
   document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
     const l = WORLD.landmarks[b.dataset.go]; Object.assign(game.player, { x: l.x, y: l.y + 90, invuln: 1.5 });
-    view.camera.x = l.x - view.width / view.zoom / 2; view.camera.y = l.y - view.height / view.zoom / 2; closePanel();
+    closePanel();
   });
 }
 
@@ -144,8 +133,9 @@ addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (k === 'escape' && game) return closePanel();
   if (paused || !game) return;
-  if (MOVE[k]) { e.preventDefault(); keys.add(k); }
-  if (k === 'j' || k === ' ') { e.preventDefault(); attack(game); }
+  if (MOVE[k] || k === 'q' || k === 'r') { e.preventDefault(); keys.add(k); }
+  if (k === 'j') attack(game);
+  if (k === ' ') { e.preventDefault(); jump(game); }
   if (k === 'shift' || k === 'k') dash(game);
   if (['1', '2', '3'].includes(k)) useSkill(game, Number(k) - 1);
   if (k === 'e') interact();
@@ -165,8 +155,20 @@ stick.addEventListener('pointerdown', e => { pointer = e.pointerId; stick.setPoi
 stick.addEventListener('pointermove', e => { if (e.pointerId === pointer) moveStick(e); });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => stick.addEventListener(n, releaseStick));
 $('#attack').addEventListener('pointerdown', e => { e.preventDefault(); attackHeld = true; });
-['pointerup', 'pointercancel'].forEach(n => addEventListener(n, () => { attackHeld = false; }));
+['pointerup', 'pointercancel'].forEach(n => $('#attack').addEventListener(n, () => { attackHeld = false; }));
 $('#dash').addEventListener('pointerdown', e => { e.preventDefault(); dash(game); });
+$('#jump').addEventListener('pointerdown', e => { e.preventDefault(); jump(game); });
+let look = null;
+canvas.addEventListener('pointerdown', e => { look = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  if (!look || look.id !== e.pointerId) return;
+  const v = scene.view;
+  v.yaw -= (e.clientX - look.x) * .007;
+  v.pitch = Math.max(.12, Math.min(1.1, v.pitch + (e.clientY - look.y) * .004));
+  look.x = e.clientX; look.y = e.clientY;
+});
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => canvas.addEventListener(n, e => { if (look?.id === e.pointerId) look = null; }));
+canvas.addEventListener('wheel', e => { scene.view.dist = Math.max(8, Math.min(24, scene.view.dist + e.deltaY * .01)); }, { passive: true });
 $('#talk').onclick = interact;
 $('#statsBtn').onclick = statsPanel;
 $('#coreBtn').onclick = () => corePanel(false);
@@ -179,13 +181,13 @@ function frame(now) {
       if (attackHeld) attack(game);
       let x = touch.x, y = touch.y;
       for (const k of keys) if (MOVE[k]) { x += MOVE[k][0]; y += MOVE[k][1]; }
-      update(game, { x, y }, dt);
-      const c = view.camera, ease = Math.min(1, dt * 7);
-      c.x += (game.player.x - view.width / view.zoom / 2 - c.x) * ease;
-      c.y += (game.player.y - view.height / view.zoom / 2 - c.y) * ease;
+      const sin = Math.sin(scene.view.yaw), cos = Math.cos(scene.view.yaw);
+      update(game, { x: -cos * x - sin * y, y: sin * x - cos * y }, dt);
+      if (keys.has('q')) scene.view.yaw += dt * 2.2;
+      if (keys.has('r')) scene.view.yaw -= dt * 2.2;
       if ((saveClock += dt) > 5) { saveClock = 0; save(); }
     }
-    draw(ctx, game, view); hud();
+    scene.render(game); hud();
   }
   requestAnimationFrame(frame);
 }

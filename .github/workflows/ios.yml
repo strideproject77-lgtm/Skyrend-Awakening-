@@ -1,7 +1,5 @@
 name: Skyrend iOS Compile
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 jobs:
   ios-device-compile:

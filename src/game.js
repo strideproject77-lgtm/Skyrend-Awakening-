@@ -11,7 +11,11 @@ export function spawnEnemies() {
     const region = REGIONS[island.id], L = island.level;
     for (let i = 0; i < 9; i++) {
       const a = i / 9 * Math.PI * 2 + .6, r = .4 + (i % 3) * .16;
-      list.push(makeEnemy(island, region.foe, island.x + Math.cos(a) * island.rx * r, island.y + Math.sin(a) * island.ry * r, L, false));
+      let x = island.x + Math.cos(a) * island.rx * r, y = island.y + Math.sin(a) * island.ry * r;
+      // keep villages safe: nobody spawns within aggro range of the landmark
+      const land = WORLD.landmarks[WORLD.islands.indexOf(island)], d = Math.hypot(x - land.x, y - land.y);
+      if (d < 540) { x = land.x + (d ? (x - land.x) / d : 1) * 540; y = land.y + (d ? (y - land.y) / d : 0) * 540; }
+      list.push(makeEnemy(island, region.foe, x, y, L, false));
     }
     list.push(makeEnemy(island, region.boss, island.x + island.rx * .5, island.y - island.ry * .35, L + 4, true));
   }
@@ -30,7 +34,7 @@ export function createGame(profile, hooks = {}) {
   const game = {
     profile, time: 0,
     player: { x: home.x, y: home.y + 90, facing: 0, moving: false, sailing: false, hp: 0, essence: 0,
-      swing: 0, attackWait: 0, dashWait: 0, dashTime: 0, invuln: 0, hurtAge: 9, cooldowns: [0, 0, 0], combo: 0, comboTime: 0 },
+      height: 0, rise: 0, swing: 0, attackWait: 0, dashWait: 0, dashTime: 0, invuln: 0, hurtAge: 9, cooldowns: [0, 0, 0], combo: 0, comboTime: 0 },
     enemies: spawnEnemies(), shots: [], effects: [], texts: [], strikes: [],
     notify: hooks.notify || (() => {}), changed: hooks.changed || (() => {})
   };
@@ -118,6 +122,11 @@ export function dash(game) {
   burst(game, p.x, p.y, 46, '#cfe8ff');
 }
 
+export function jump(game) {
+  const p = game.player;
+  if (p.height <= 0 && !p.sailing) p.rise = 13;
+}
+
 export function useSkill(game, index) {
   const p = game.player, profile = game.profile, core = CORES[profile.core], s = core.skills[index];
   if (!s || p.sailing) return false;
@@ -173,6 +182,10 @@ export function update(game, input, dt) {
   p.cooldowns = p.cooldowns.map(c => Math.max(0, c - dt));
   p.swing = Math.max(0, p.swing - dt * 5);
   p.hurtAge += dt;
+  if (p.rise || p.height) {
+    p.height = Math.max(0, p.height + p.rise * dt);
+    p.rise = p.height > 0 ? p.rise - 36 * dt : 0;
+  }
 
   const len = Math.hypot(input.x, input.y), m = len > 1 ? 1 / len : 1;
   p.moving = len > .1;
@@ -228,7 +241,7 @@ function updateEnemy(game, e, dt) {
     e.windup -= dt;
     if (e.windup <= 0) {
       burst(game, e.x, e.y, reach + 15, '#ff5d6c');
-      if (distance(p, e) < reach + 20 && p.invuln <= 0) damagePlayer(game, e.damage);
+      if (distance(p, e) < reach + 20 && p.invuln <= 0 && p.height < 1.2) damagePlayer(game, e.damage);
       e.cooldown = 1.4;
     }
     return;

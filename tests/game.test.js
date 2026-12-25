@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CORES } from '../src/data.js';
 import { newProfile, gainXp, xpToNext, buyCore, spendPoint } from '../src/combat.js';
-import { createGame, update, attack, useSkill, hurtEnemy, startQuest } from '../src/game.js';
+import { createGame, update, attack, useSkill, hurtEnemy, startQuest, jump } from '../src/game.js';
 
 test('levelling grants stat points that can be spent', () => {
   const p = newProfile();
@@ -46,4 +46,17 @@ test('melee hits an adjacent enemy', () => {
   Object.assign(game.player, { x: foe.x - 50, y: foe.y });
   attack(game);
   assert.ok(foe.hp < foe.maxHp);
+});
+
+test('jumping dodges an enemy strike and lands again', () => {
+  const game = createGame(newProfile());
+  const foe = game.enemies[0];
+  Object.assign(game.player, { x: foe.x - 40, y: foe.y });
+  foe.windup = .2;
+  jump(game);
+  const hp = game.player.hp;
+  for (let n = 0; n < 8; n++) update(game, { x: 0, y: 0 }, 1 / 30);
+  assert.equal(game.player.hp, hp);
+  for (let n = 0; n < 40; n++) update(game, { x: 0, y: 0 }, 1 / 30);
+  assert.equal(game.player.height, 0);
 });
