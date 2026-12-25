@@ -194,6 +194,14 @@ function hud() {
   $('#energy').style.width = p.essence / d.maxEssence * 100 + '%';
   $('#xp').style.width = pr.xp / xpToNext(pr.level) * 100 + '%';
   $('#realmName').textContent = island?.name || 'Open Sea'; const place=nearestSettlement(p.x,p.y); $('#locationName').textContent=place&&place.distance<650?place.name:(island?REGIONS[island.id].title:'Ocean Crossing');
+  $('#regionHud').hidden=!island;
+  if(island){
+    const progress=regionalDiscovery(pr,island.id);
+    $('#regionLevel').textContent='REGION · RECOMMENDED LV '+island.level;
+    $('#regionLabel').textContent=island.name;
+    $('#regionProgress').style.width=progress.percent+'%';
+    $('#regionProgressText').textContent=progress.found+' / '+progress.total+' settlements discovered · '+progress.percent+'%';
+  }
   const q = pr.quest;
   const event=game.worldEvent;
   $('#objective').innerHTML=event?.status==='active'?'<small>WORLD EVENT · '+event.island.toUpperCase()+'</small><b>'+event.name+' · '+event.defeated+'/'+event.target+'</b>':q?'<small>ACTIVE CONTRACT · '+q.island.toUpperCase()+'</small><b>Defeat '+REGIONS[q.island].foe+' · '+q.done+'/'+q.need+'</b>':'<small>WORLD OBJECTIVE</small><b>Explore settlements and find a Quest Keeper</b>';
