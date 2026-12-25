@@ -1,6 +1,7 @@
 // Simulation: player, enemies, skills and quests. Rendering and DOM live elsewhere.
 import { WORLD, REGIONS, islandAt, clampWorld, distance } from './world.js';
 import { SETTLEMENTS } from './atlas.js';
+import { updateWorldEvents, recordEventDefeat } from './events.js';
 import { CORES, FIGHTERS } from './data.js';
 import { derived, gainXp } from './combat.js';
 
@@ -40,7 +41,7 @@ function makeEnemy(island, name, x, y, level, boss, elite = false) {
 export function createGame(profile, hooks = {}) {
   const home = WORLD.landmarks[0];
   const game = {
-    profile, time: 0,
+    profile, time: 0, worldEvent: null, eventSequence: 0, nextEventAt: 105,
     player: { x: home.x, y: home.y + 90, vx: 0, vy: 0, facing: 0, moving: false, sailing: false, hp: 0, essence: 0,
       height: 0, rise: 0, swing: 0, attackWait: 0, dashWait: 0, dashTime: 0, invuln: 0, hurtAge: 9, cooldowns: [0, 0, 0], combo: 0, comboTime: 0 },
     enemies: spawnEnemies(), shots: [], effects: [], texts: [], strikes: [],
@@ -86,6 +87,7 @@ export function hurtEnemy(game, e, amount, color = '#fff') {
     profile.quest = null; profile.coins += q.coins; reward(game, q.xp);
     game.notify(`Quest complete! +${q.coins} coins`);
   }
+  recordEventDefeat(game,e);
   game.changed();
 }
 
@@ -240,6 +242,7 @@ export function update(game, input, dt) {
 
   const island = islandAt(p.x, p.y);
   if (island && !profile.seen.includes(island.id)) { profile.seen.push(island.id); game.notify(`Discovered ${island.name}`); game.changed(); }
+  updateWorldEvents(game,dt);
 }
 
 function updateEnemy(game, e, dt) {
