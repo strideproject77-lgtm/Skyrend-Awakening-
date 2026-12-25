@@ -4,15 +4,48 @@ import { SETTLEMENTS, buildSettlementNpcs } from './atlas.js';
 
 export const NPCS = buildSettlementNpcs();
 
+function buildAmbientPopulation() {
+  const people=[];
+  for(const island of WORLD.islands){
+    const places=SETTLEMENTS.filter(place=>place.island===island.id);
+    const capital=places.find(place=>place.kind==='capital');
+    const routes=places.filter(place=>place.id!==capital?.id);
+    for(let i=0;i<routes.length;i++){
+      const destination=routes[i],start=capital||places[0];
+      for(let j=0;j<2;j++){
+        const phase=(i*2+j)*.137;
+        people.push({id:'traveller-'+island.id+'-'+i+'-'+j,ambient:true,island:island.id,
+          name:j?'Wandering Traveller':'Regional Courier',type:'ambient',
+          from:{x:start.x,y:start.y},to:{x:destination.x,y:destination.y},
+          routePhase:phase,routeSpeed:.018+j*.006,routeOffset:(j?1:-1)*(42+i*7),
+          x:start.x,y:start.y,homeX:start.x,homeY:start.y,moving:true,facing:0,phase:phase*20,patrol:0});
+      }
+    }
+  }
+  return people;
+}
+export const AMBIENT_NPCS = buildAmbientPopulation();
+
 export function updateNpcs(dt, time) {
   for (const npc of NPCS) {
-    const radius = npc.patrol || 24;
-    const phase = time * (npc.type === 'guard' || npc.type === 'scout' ? .23 : .34) + npc.phase;
-    const nextX = npc.homeX + Math.cos(phase) * radius;
-    const nextY = npc.homeY + Math.sin(phase * .78) * radius * .62;
-    npc.moving = Math.hypot(nextX - npc.x, nextY - npc.y) > .025;
-    if (npc.moving) npc.facing = Math.atan2(nextY - npc.y, nextX - npc.x);
-    npc.x = nextX; npc.y = nextY;
+    const radius=npc.patrol||24;
+    const phase=time*(npc.type==='guard'||npc.type==='scout'?.23:.34)+npc.phase;
+    const nextX=npc.homeX+Math.cos(phase)*radius,nextY=npc.homeY+Math.sin(phase*.78)*radius*.62;
+    npc.moving=Math.hypot(nextX-npc.x,nextY-npc.y)>.025;
+    if(npc.moving)npc.facing=Math.atan2(nextY-npc.y,nextX-npc.x);
+    npc.x=nextX;npc.y=nextY;
+  }
+  for(const npc of AMBIENT_NPCS){
+    const phase=time*npc.routeSpeed+npc.routePhase;
+    const cycle=((phase%(Math.PI*2))+Math.PI*2)%(Math.PI*2);
+    const progress=cycle<Math.PI?cycle/Math.PI:2-cycle/Math.PI;
+    const dx=npc.to.x-npc.from.x,dy=npc.to.y-npc.from.y,length=Math.hypot(dx,dy)||1;
+    const wave=Math.sin(progress*Math.PI)*npc.routeOffset;
+    const nextX=npc.from.x+dx*progress-dy/length*wave;
+    const nextY=npc.from.y+dy*progress+dx/length*wave;
+    npc.moving=Math.hypot(nextX-npc.x,nextY-npc.y)>.025;
+    if(npc.moving)npc.facing=Math.atan2(nextY-npc.y,nextX-npc.x);
+    npc.x=nextX;npc.y=nextY;
   }
 }
 
