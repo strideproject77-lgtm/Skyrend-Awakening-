@@ -1,7 +1,9 @@
 // Browser shell: input, HUD, menus and saving.
 import { WORLD, REGIONS, islandAt, distance } from './world.js';
 import { CORES, FIGHTERS, STATS } from './data.js';
-import { newProfile, derived, xpToNext, spendPoint, buyCore } from './combat.js';
+import { newProfile, normalizeProfile, derived, xpToNext, spendPoint, buyCore, GEAR, gearCost, upgradeGear, equipmentScore } from './combat.js';
+import { SETTLEMENTS, REGION_ACTIVITIES } from './atlas.js';
+import { islandProgress, nearestSettlement } from './world.js';
 import { createGame, update, attack, dash, jump, useSkill, startQuest } from './game.js';
 import { drawMap, NPCS, updateNpcs } from './map.js';
 import { createScene } from './scene.js';
@@ -18,7 +20,7 @@ let game = null, last = 0, paused = true, toastTimer = 0, attackHeld = false, sa
 function load() {
   try {
     const p = JSON.parse(localStorage.getItem(SAVE));
-    return p && FIGHTERS[p.fighter] && CORES[p.core] ? { ...newProfile(p.fighter), ...p } : null;
+    return p && FIGHTERS[p.fighter] && CORES[p.core] ? normalizeProfile(p) : null;
   } catch { return null; }
 }
 function save() { try { if (game) localStorage.setItem(SAVE, JSON.stringify(game.profile)); } catch { /* storage unavailable */ } }
@@ -80,7 +82,7 @@ function corePanel(shop) {
 
 function questPanel(npc) {
   const p = game.profile, island = WORLD.islands.find(i => i.id === npc.island), q = p.quest;
-  openPanel(`${island.name} quest`, `<p>Defeat <b>5 ${REGIONS[npc.island].foe}</b> (Lv ${island.level}).</p>
+  openPanel(`${island.name} quest`, `<p>Defeat <b>8 ${REGIONS[npc.island].foe}</b> (Lv ${island.level}).</p>
     ${p.level < island.level ? `<p class="warn">Recommended level ${island.level}. You are ${p.level}.</p>` : ''}
     ${q && q.island === npc.island ? `<p>In progress: ${q.done}/${q.need}</p>` : '<button class="big" id="accept">Accept quest</button>'}`);
   const accept = $('#accept');
@@ -97,8 +99,59 @@ function mapPanel() {
   });
 }
 
-const nearbyNpc = () => NPCS.find(n => distance(game.player, n) < 110);
-function interact() { const n = nearbyNpc(); if (n) n.type === 'dealer' ? corePanel(true) : questPanel(n); }
+const nearbyNpc = () => NPCS.map(n => ({ n, d: distance(game.player, n) })).filter(v => v.d < 125).sort((a,b) => a.d-b.d)[0]?.n || null;
+function interact() {
+  const n=nearbyNpc(); if(!n)return;
+  if(n.type==='quest')return questPanel(n);
+  if(n.type==='dealer')return corePanel(true);
+  if(n.type==='blacksmith')return gearPanel();
+  if(n.type==='guide')return mapPanel();
+  if(n.type==='scout'||n.type==='guard')return scoutPanel(n);
+  if(n.type==='merchant')return merchantPanel(n);
+  if(n.type==='lore')return lorePanel(n);
+}
+
+function gearPanel() {
+  const p=game.profile,d=derived(p);
+  let html='<p>Permanent upgrades. Each tier improves your build and costs coins.</p>';
+  html+='<div class="equipment-summary"><b>Combat rating '+Math.round(d.melee+d.maxHp*.12+d.skillScale*20)+'</b><span>◈ '+p.coins+' coins</span></div>';
+  for(const [slot,g] of Object.entries(GEAR)){
+    const level=p.gear?.[slot]||0,cost=gearCost(p,slot),max=level>=8;
+    const effect=slot==='weapon'?'Melee +'+(level*8.5)+'%':slot==='armor'?'HP +'+(level*7.5)+'% · Damage reduction '+Math.round(d.damageReduction*100)+'%':'Essence +'+(level*12)+' · Regen +'+(level*.8).toFixed(1);
+    const tiers=Array.from({length:8},(_,i)=>'<i class="'+(i<level?'filled':'')+'"></i>').join('');
+    html+='<div class="gear-card"><div class="gear-icon">'+g.icon+'</div><div class="gear-copy"><b>'+g.name+' <small>Tier '+level+'/8</small></b><span>'+g.description+'</span><em>'+effect+'</em><div class="tier-track">'+tiers+'</div></div><button data-gear="'+slot+'" '+(max||p.coins<cost?'disabled':'')+'>'+(max?'MAX':cost+' ◈')+'</button></div>';
+  }
+  openPanel('Forge · Equipment',html);
+  document.querySelectorAll('[data-gear]').forEach(b=>b.onclick=()=>{
+    const result=upgradeGear(p,b.dataset.gear);
+    if(result==='upgraded'){const stats=derived(p);game.player.hp=Math.min(stats.maxHp,game.player.hp+stats.maxHp*.12);game.player.essence=Math.min(stats.maxEssence,game.player.essence+stats.maxEssence*.12);save();}
+    gearPanel();
+  });
+}
+function scoutPanel(npc) {
+  const island=WORLD.islands.find(i=>i.id===npc.island),activities=REGION_ACTIVITIES[npc.island]||[];
+  let html='<p>'+npc.name+' has mapped the dangerous routes around <b>'+island.name+'</b>.</p>';
+  html+='<div class="intel-card"><small>REGIONAL THREATS</small><b>'+REGIONS[npc.island].foe+' patrols</b><span>Recommended level '+island.level+' · Elite patrols roam beyond settlements.</span></div>';
+  html+='<div class="intel-card"><small>KNOWN ACTIVITIES</small>'+activities.map((a,i)=>'<span>'+(i+1)+'. '+a+'</span>').join('')+'</div><button class="big" id="scoutContract">Take patrol contract</button>';
+  openPanel(npc.name+' · Field Intel',html);
+  $('#scoutContract').onclick=()=>{startQuest(game,npc.island);closePanel();};
+}
+function merchantPanel(npc) {
+  const island=WORLD.islands.find(i=>i.id===npc.island);
+  openPanel(npc.name+' · Field Supplies','<p>'+npc.name+' trades in regional knowledge and supply routes.</p><div class="intel-card"><small>LOCAL REGION</small><b>'+island.name+'</b><span>'+REGIONS[npc.island].weather+' · '+REGIONS[npc.island].title+'</span></div><p>Explore the island to uncover its trade routes and hidden locations.</p><button class="big" id="merchantMap">View discovered routes</button>');
+  $('#merchantMap').onclick=mapPanel;
+}
+function lorePanel(npc) {
+  const island=WORLD.islands.find(i=>i.id===npc.island),place=SETTLEMENTS.find(s=>s.id===npc.settlement);
+  openPanel(npc.name+' · Regional Chronicle','<div class="intel-card"><small>ARCHIVE ENTRY · '+island.name.toUpperCase()+'</small><b>'+(place?.name||island.name)+'</b><span>'+(place?.description||REGIONS[npc.island].title)+'</span></div><p>'+REGIONS[npc.island].title+' is shaped by the old Soul Core currents. The people here have adapted their homes, defenses and traditions to '+REGIONS[npc.island].weather.toLowerCase()+'.</p><p>Explore settlements, shrines and ruins to uncover the region’s history.</p>');
+}
+function journalPanel() {
+  const p=game.profile;
+  let html='<div class="journal-overview"><div><b>'+p.seen.length+'/6</b><small>REGIONS FOUND</small></div><div><b>'+p.bosses.length+'/6</b><small>GUARDIANS DEFEATED</small></div><div><b>'+p.level+'</b><small>ADVENTURER LEVEL</small></div></div><h3>Regional Atlas</h3>';
+  html+=WORLD.islands.map(i=>'<div class="region-row"><div><b>'+(p.seen.includes(i.id)?i.name:'Undiscovered Region')+'</b><small>Recommended Lv '+i.level+' · '+(p.bosses.includes(i.id)?'Guardian defeated':p.seen.includes(i.id)?'Exploration underway':'Not discovered')+'</small></div><div class="region-progress"><i style="width:'+islandProgress(p,i.id)+'%"></i></div></div>').join('');
+  html+='<h3>Current Contract</h3><p>'+(p.quest?REGIONS[p.quest.island].foe+': '+p.quest.done+'/'+p.quest.need:'No active contract. Find a Quest Keeper or Scout.')+'</p><h3>Discoveries</h3><p>'+(p.discovered.length?p.discovered.join(' · '):'No hidden discoveries recorded yet.')+'</p>';
+  openPanel('Adventurer Journal',html);
+}
 
 // ---------- HUD ----------
 function buildSkills() {
@@ -109,21 +162,21 @@ function buildSkills() {
 
 function hud() {
   const p = game.player, pr = game.profile, d = derived(pr), island = islandAt(p.x, p.y), core = CORES[pr.core];
-  $('#name').textContent = FIGHTERS[pr.fighter].name; $('#level').textContent = 'Lv ' + pr.level; $('#coins').textContent = '🪙 ' + pr.coins;
+  $('#name').textContent = FIGHTERS[pr.fighter].name; $('#title').textContent=FIGHTERS[pr.fighter].title; $('#level').textContent = 'Lv ' + pr.level; $('#coins').textContent = '◈ ' + pr.coins; $('#hpText').textContent=Math.ceil(p.hp)+' / '+Math.round(d.maxHp); $('#energyText').textContent=Math.ceil(p.essence)+' / '+Math.round(d.maxEssence); $('#gearScore').textContent='GEAR '+equipmentScore(pr);
   $('#health').style.width = Math.max(0, p.hp / d.maxHp * 100) + '%';
   $('#energy').style.width = p.essence / d.maxEssence * 100 + '%';
   $('#xp').style.width = pr.xp / xpToNext(pr.level) * 100 + '%';
-  $('#realmName').textContent = island?.name || 'Open Sea ⛵';
+  $('#realmName').textContent = island?.name || 'Open Sea'; const place=nearestSettlement(p.x,p.y); $('#locationName').textContent=place&&place.distance<650?place.name:(island?REGIONS[island.id].title:'Ocean Crossing');
   const q = pr.quest;
-  $('#objective').textContent = q ? `${REGIONS[q.island].foe}: ${q.done}/${q.need}` : 'Find a ❗ Quest Master';
+  $('#objective').innerHTML=q?'<small>ACTIVE CONTRACT · '+q.island.toUpperCase()+'</small><b>Defeat '+REGIONS[q.island].foe+' · '+q.done+'/'+q.need+'</b>':'<small>WORLD OBJECTIVE</small><b>Explore settlements and find a Quest Keeper</b>';
   $('#statsBtn').classList.toggle('alert', pr.points > 0);
   document.querySelectorAll('[data-skill]').forEach(b => {
     const i = Number(b.dataset.skill), s = core.skills[i], locked = pr.level < s.level, cd = p.cooldowns[i];
     b.classList.toggle('off', locked || cd > 0 || p.essence < s.cost);
     b.querySelector('em').textContent = locked ? '🔒' + s.level : cd > 0 ? Math.ceil(cd) : '';
   });
-  const npc = nearbyNpc(), talk = $('#talk');
-  talk.hidden = !npc; if (npc) talk.textContent = npc.type === 'dealer' ? 'Shop Soul Cores' : 'Talk to Quest Master';
+  const npc = nearbyNpc(), talk = $('#talk'); talk.hidden = !npc; if(npc){const verbs={quest:'Talk',dealer:'Trade Soul Cores',blacksmith:'Upgrade Equipment',guide:'Travel',scout:'Get Field Intel',merchant:'Trade Supplies',lore:'Read Chronicle',guard:'Request Patrol'};talk.textContent=npc.name+' · '+(verbs[npc.type]||'Interact');}
+  const boss=game.enemies.filter(e=>e.boss&&e.alive&&distance(p,e)<1500).sort((a,b)=>distance(p,a)-distance(p,b))[0]; $('#bossHud').hidden=!boss; if(boss){$('#bossName').textContent=boss.name;$('#bossLevel').textContent='Lv '+boss.level;$('#bossHealth').style.width=Math.max(0,boss.hp/boss.maxHp*100)+'%';} $('#compass').style.setProperty('--heading',(-scene.view.yaw*180/Math.PI)+'deg');
   drawMap(miniCtx, game, mini.width, mini.height, false);
 }
 
@@ -175,6 +228,8 @@ $('#talk').onclick = interact;
 $('#statsBtn').onclick = statsPanel;
 $('#coreBtn').onclick = () => corePanel(false);
 $('#mapBtn').onclick = mapPanel;
+$('#gearBtn').onclick = gearPanel;
+$('#journalBtn').onclick = journalPanel;
 
 function frame(now) {
   const dt = Math.min(.04, (now - last) / 1000 || 0); last = now;
