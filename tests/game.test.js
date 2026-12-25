@@ -119,7 +119,7 @@ test('enemy population includes elite patrols and a guardian on every island', (
   const game=createGame(newProfile());
   for(const island of WORLD.islands){
     const enemies=game.enemies.filter(e=>e.island===island.id);
-    assert.ok(enemies.length>=19);
+    assert.ok(enemies.length>=29);
     assert.ok(enemies.some(e=>e.boss));
     assert.ok(enemies.some(e=>e.elite));
   }
