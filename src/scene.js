@@ -189,7 +189,7 @@ export function createScene(canvas, overlay) {
       if (!view3d) { if (!show) continue; view3d = foeView(e); foes.set(e, view3d); }
       view3d.model.visible = show; view3d.warn.visible = show && e.windup > 0;
       if(e.windup>0){
-        const duration=e.boss?.75:.5,progress=1-e.windup/duration;
+        const duration=e.boss ? .75 : .5,progress=1-e.windup/duration;
         view3d.warn.material.opacity=.16+progress*.42;
         view3d.warn.scale.setScalar(.88+progress*.2);
       }
