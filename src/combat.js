@@ -15,7 +15,7 @@ export function newProfile(fighter = 'blade') {
   return { fighter, level: 1, xp: 0, coins: 0, points: 0,
     stats: { strength: 0, vitality: 0, power: 0, spirit: 0 },
     gear:{weapon:0,armor:0,charm:0},
-    core: 'ember', owned: ['ember'], quest: null, seen: ['azure'], bosses: [], discovered:[], inventory:emptyInventory(), playTime:0 };
+    core: 'ember', owned: ['ember'], quest: null, seen: ['azure'], bosses: [], discovered:[], completedRegions:[], inventory:emptyInventory(), playTime:0 };
 }
 export function normalizeProfile(profile) {
   const base=newProfile(profile.fighter);
@@ -23,7 +23,7 @@ export function normalizeProfile(profile) {
     owned:Array.isArray(profile.owned)?profile.owned:base.owned,
     seen:Array.isArray(profile.seen)?profile.seen:base.seen,
     bosses:Array.isArray(profile.bosses)?profile.bosses:base.bosses,
-    discovered:Array.isArray(profile.discovered)?profile.discovered:[],inventory:normalizeInventory(profile.inventory)};
+    discovered:Array.isArray(profile.discovered)?profile.discovered:[],completedRegions:Array.isArray(profile.completedRegions)?profile.completedRegions:[],inventory:normalizeInventory(profile.inventory)};
 }
 export function gainXp(profile, amount) {
   let levels = 0;
