@@ -254,18 +254,40 @@ $('#attack').addEventListener('pointerdown', e => { e.preventDefault(); attackHe
 ['pointerup', 'pointercancel'].forEach(n => $('#attack').addEventListener(n, () => { attackHeld = false; }));
 $('#dash').addEventListener('pointerdown', e => { e.preventDefault(); dash(game); });
 $('#jump').addEventListener('pointerdown', e => { e.preventDefault(); jump(game); });
-let look = null;
-canvas.addEventListener('pointerdown', e => { e.preventDefault(); look = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+let look = null, pinchDistance = 0;
+const cameraPointers = new Map();
+const pointerGap = () => {
+  const points=[...cameraPointers.values()];
+  return points.length<2?0:Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
+};
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();canvas.setPointerCapture(e.pointerId);
+  cameraPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(cameraPointers.size>=2){look=null;pinchDistance=pointerGap();}
+  else look={id:e.pointerId,x:e.clientX,y:e.clientY};
+});
 canvas.addEventListener('dblclick', e => e.preventDefault());
 document.addEventListener('contextmenu', e => { if (e.target.closest('#app')) e.preventDefault(); });
 canvas.addEventListener('pointermove', e => {
-  if (!look || look.id !== e.pointerId) return;
-  const v = scene.view;
-  v.yaw -= (e.clientX - look.x) * .007;
-  v.pitch = Math.max(.02, Math.min(.9, v.pitch + (e.clientY - look.y) * .004));
-  look.x = e.clientX; look.y = e.clientY;
+  if(!cameraPointers.has(e.pointerId))return;
+  cameraPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(cameraPointers.size>=2){
+    const next=pointerGap();
+    if(pinchDistance>0)scene.view.dist=Math.max(5,Math.min(22,scene.view.dist+(pinchDistance-next)*.025));
+    pinchDistance=next;return;
+  }
+  if(!look||look.id!==e.pointerId)return;
+  const v=scene.view;
+  v.yaw-=(e.clientX-look.x)*.007;
+  v.pitch=Math.max(.02,Math.min(.9,v.pitch+(e.clientY-look.y)*.004));
+  look.x=e.clientX;look.y=e.clientY;
 });
-['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => canvas.addEventListener(n, e => { if (look?.id === e.pointerId) look = null; }));
+['pointerup','pointercancel','lostpointercapture'].forEach(n=>canvas.addEventListener(n,e=>{
+  cameraPointers.delete(e.pointerId);
+  if(look?.id===e.pointerId)look=null;
+  if(cameraPointers.size<2)pinchDistance=0;
+  if(cameraPointers.size===1){const [id,p]=[...cameraPointers.entries()][0];look={id,x:p.x,y:p.y};}
+}));
 canvas.addEventListener('wheel', e => { scene.view.dist = Math.max(6, Math.min(18, scene.view.dist + e.deltaY * .01)); }, { passive: true });
 $('#talk').onclick = interact;
 $('#statsBtn').onclick = statsPanel;
