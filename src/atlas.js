@@ -56,8 +56,8 @@ export function buildSettlementNpcs() {
   for (const settlement of SETTLEMENTS) {
     const names = PEOPLE[settlement.island];
     settlement.services.forEach((type, index) => {
-      const angle = index * 2.399 + .45;
-      const radius = settlement.radius * (.28 + (index % 2) * .12);
+      const angle = type === 'quest' ? Math.PI / 2 : index * 2.399 + .45;
+      const radius = settlement.radius * (type === 'quest' ? .26 : .42 + (index % 2) * .12);
       npcs.push({
         id: settlement.id + '-' + type,
         type, island: settlement.island, settlement: settlement.id,
