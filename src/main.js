@@ -3,9 +3,9 @@ import { WORLD, REGIONS, islandAt, distance } from './world.js';
 import { CORES, FIGHTERS, STATS } from './data.js';
 import { newProfile, normalizeProfile, derived, xpToNext, spendPoint, buyCore, GEAR, gearCost, upgradeGear, equipmentScore } from './combat.js';
 import { SETTLEMENTS, REGION_ACTIVITIES } from './atlas.js';
-import { materialStacks, inventoryCount } from './loot.js';
+import { materialStacks, inventoryCount, MATERIALS, CONSUMABLES, canCraft, craftConsumable } from './loot.js';
 import { islandProgress, nearestSettlement } from './world.js';
-import { createGame, update, attack, dash, jump, useSkill, startQuest } from './game.js';
+import { createGame, update, attack, dash, jump, useSkill, startQuest, useConsumable } from './game.js';
 import { drawMap, NPCS, updateNpcs } from './map.js';
 import { createScene } from './scene.js';
 import './style.css';
@@ -150,8 +150,16 @@ function inventoryPanel() {
   const p=game.profile,stacks=materialStacks(p),total=inventoryCount(p);
   let html='<div class="inventory-summary"><b>'+total+'</b><span>REGIONAL MATERIALS COLLECTED</span></div>';
   html+='<div class="inventory-grid">'+stacks.map(item=>'<div class="material-card"><div class="material-icon" style="--material:'+item.color+'">'+item.icon+'</div><div><b>'+item.name+'</b><small>'+item.region+'</small></div><strong>'+item.count+'</strong></div>').join('')+'</div>';
-  html+='<p class="inventory-note">Defeat enemies and walk over glowing drops to collect regional materials. Elite enemies and guardians have better drop rates.</p>';
+  html+='<h3>Field Consumables</h3><div class="consumable-grid">';
+  for(const [id,item] of Object.entries(CONSUMABLES)){
+    const count=p.inventory?.consumables?.[id]||0;
+    const recipe=Object.entries(item.recipe).map(([material,qty])=>qty+' '+MATERIALS[material].name).join(' + ');
+    html+='<div class="consumable-card"><div class="consumable-heading"><span style="color:'+item.color+'">'+item.icon+'</span><b>'+item.name+'</b><strong>'+count+' owned</strong></div><p>'+item.description+'</p><small>Recipe: '+recipe+'</small><div class="consumable-actions"><button data-craft="'+id+'" '+(!canCraft(p,id)?'disabled':'')+'>Craft</button><button data-use="'+id+'" '+(count<1?'disabled':'')+'>Use</button></div></div>';
+  }
+  html+='</div><p class="inventory-note">Defeat enemies and walk over glowing drops to collect regional materials. Elite enemies and guardians have better drop rates. Craft recovery items before entering dangerous regions.</p>';
   openPanel('Adventurer Inventory',html);
+  document.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>{const result=craftConsumable(p,b.dataset.craft);if(result==='crafted')save();inventoryPanel();});
+  document.querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{useConsumable(game,b.dataset.use);save();inventoryPanel();});
 }
 
 function journalPanel() {
