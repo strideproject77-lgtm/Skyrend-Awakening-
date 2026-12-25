@@ -176,3 +176,10 @@ h2{margin:3px 0 0;font-size:20px;letter-spacing:.01em}
 .material-card small{font-size:8px;color:#aab8d5}.material-card strong{font-size:13px;color:#f5e4b6}
 .inventory-note{margin-top:14px;padding:10px;border-left:2px solid var(--violet);background:#ffffff08;color:#aebbd6!important;font-size:10px!important}
 @media(max-width:650px){.inventory-grid{grid-template-columns:1fr}.material-card{padding:8px}.inventory-summary b{font-size:22px}}
+
+.consumable-grid{display:grid;grid-template-columns:1fr;gap:9px}
+.consumable-card{padding:11px;border:1px solid #ffffff1b;border-radius:13px;background:linear-gradient(145deg,#ffffff0c,#ffffff05)}
+.consumable-heading{display:flex;align-items:center;gap:8px}.consumable-heading span{font-size:19px}.consumable-heading b{font-size:11px;flex:1}
+.consumable-heading strong{font-size:9px;color:var(--gold)}.consumable-card p{margin:6px 0;font-size:9px}
+.consumable-card>small{font-size:8px;color:#b3c1dc}
+.consumable-actions{display:flex;gap:7px;margin-top:8px}.consumable-actions button{flex:1;padding:7px;font-size:9px}
