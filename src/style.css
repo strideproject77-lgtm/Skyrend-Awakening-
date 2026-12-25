@@ -183,3 +183,10 @@ h2{margin:3px 0 0;font-size:20px;letter-spacing:.01em}
 .consumable-heading strong{font-size:9px;color:var(--gold)}.consumable-card p{margin:6px 0;font-size:9px}
 .consumable-card>small{font-size:8px;color:#b3c1dc}
 .consumable-actions{display:flex;gap:7px;margin-top:8px}.consumable-actions button{flex:1;padding:7px;font-size:9px}
+
+.poi-directory{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.poi-entry{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:6px;padding:8px;border-radius:9px;background:#ffffff08;border:1px solid #ffffff12}
+.poi-entry>span{color:var(--gold);font-size:13px}.poi-entry>div{display:grid;gap:2px;min-width:0}
+.poi-entry b{font-size:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.poi-entry small{font-size:7px;color:#aab8d5}.poi-entry strong{font-size:7px;color:#88d8c7;letter-spacing:.08em}
+@media(max-width:650px){.poi-directory{grid-template-columns:1fr}}
