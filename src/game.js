@@ -200,6 +200,7 @@ export function update(game, input, dt) {
   p.vy += (targetVY - p.vy) * blend;
   const next = clampWorld(p.x + p.vx * dt, p.y + p.vy * dt);
   p.x = next.x; p.y = next.y;
+  p.moving = len > .1 || Math.hypot(p.vx, p.vy) > 18;
   if (!p.moving && Math.hypot(p.vx, p.vy) < 2) p.vx = p.vy = 0;
 
   p.essence = Math.min(d.maxEssence, p.essence + d.regen * dt);
