@@ -1,6 +1,7 @@
 // Dynamic wilderness encounters. Events only begin away from settlement safe zones.
 import { WORLD, REGIONS, islandAt, clampWorld } from './world.js';
 import { SETTLEMENTS } from './atlas.js';
+import { gainXp, derived } from './combat.js';
 
 const EVENT_TYPES = [
   {name:'Rift Surge',enemy:'Rift Stalker',goal:'Defeat the rift guards',reward:260,xp:180,color:'#b79cff'},
@@ -74,7 +75,8 @@ export function recordEventDefeat(game,enemy) {
   if(event.defeated>=event.target){
     event.status='complete';event.remaining=5;
     game.profile.coins+=event.reward;
-    game.profile.xp+=event.xp;
+    const levels=gainXp(game.profile,event.xp);
+    if(levels){const stats=derived(game.profile);game.player.hp=stats.maxHp;game.player.essence=stats.maxEssence;}
     game.notify('EVENT COMPLETE: +'+event.reward+' coins');
     game.changed();
   }
