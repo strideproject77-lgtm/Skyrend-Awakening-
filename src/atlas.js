@@ -31,6 +31,13 @@ export const SETTLEMENTS = [
   { id:'sunken-archive', island:'drowned', name:'Sunken Archive', kind:'dungeon', x:11500, y:8950, radius:125, style:'ruins', services:['lore','guard'], description:'A drowned library sealed behind ancient mechanisms.' }
 ];
 
+// Expand settlement spacing and footprints together with the enlarged world map.
+for (const settlement of SETTLEMENTS) {
+  settlement.x *= 1.5;
+  settlement.y *= 1.5;
+  settlement.radius *= 1.25;
+}
+
 export const ROLE_DATA = {
   quest: { title:'Quest Keeper', prefix:['Elder','Warden','Keeper','Envoy'] },
   dealer: { title:'Soul Core Dealer', prefix:['Core','Soul','Aether'] },
