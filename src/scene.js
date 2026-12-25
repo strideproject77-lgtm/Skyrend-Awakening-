@@ -108,6 +108,16 @@ export function createScene(canvas, overlay) {
       m.position.set(s.x * S, 1.5, s.y * S);
       m.scale.set(1 + Math.random() * .2, 1, 1 + Math.random() * .2);
     }
+    for (const item of game.loot) {
+      const m=put(item,()=>{
+        const material=new THREE.MeshStandardMaterial({color:item.color,emissive:item.color,emissiveIntensity:.72,metalness:.28,roughness:.3});
+        const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(item.rare?.34:.23,0),material);
+        const halo=new THREE.Mesh(new THREE.TorusGeometry(item.rare?.42:.3,.025,5,16),new THREE.MeshBasicMaterial({color:item.color,transparent:true,opacity:.65}));
+        halo.rotation.x=Math.PI/2;crystal.add(halo);return crystal;
+      });
+      m.position.set(item.x*S,.42+Math.sin(t*3+item.x)*.09,item.y*S);
+      m.rotation.y=t*1.35;m.rotation.z=Math.sin(t*2+item.y)*.12;
+    }
     for (const s of game.strikes) {
       const m = put(s, () => flat(glow(s.color, new THREE.RingGeometry(s.radius * S * .75, s.radius * S * .85, 32))));
       m.position.set(s.x * S, .12, s.y * S); m.visible = s.delay < .5;
