@@ -1,0 +1,24 @@
+name: Skyrend iOS Compile
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  ios-device-compile:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm test
+      - run: npm run build
+      - run: npx cap add ios
+      - run: npx cap sync ios
+      - run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skyrend-ios-device-build-unsigned
+          path: build/Build/Products/Release-iphoneos/App.app
+          if-no-files-found: error
