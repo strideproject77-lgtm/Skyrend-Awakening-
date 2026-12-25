@@ -42,12 +42,8 @@ export function createScene(canvas, overlay) {
 
   const player = { model: null, fighter: null, boat: makeBoat() };
   scene.add(player.boat);
-  const npcs = NPCS.map(n => {
-    const roleColors = {dealer:['#57e389','#4a2c6d'],blacksmith:['#ff9b55','#633c35'],guide:['#8be0ff','#315a80'],scout:['#b4e66d','#315b3d'],merchant:['#f2c879','#76513d'],lore:['#d6a8ff','#51416e'],guard:['#d4d9e8','#46506b'],quest:['#e9ecef','#c9a227']};
-    const colors = roleColors[n.type] || roleColors.quest;
-    const m = makeFighter({ hair: colors[0], coat: colors[1], weapon: n.type === 'guard' ? 'sword' : 'fist' });
-    m.position.set(n.x * S, 0, n.y * S); scene.add(m); return { n, m };
-  });
+  const npcs = NPCS.map(n=>({n,m:null}));
+  const roleColors = {dealer:['#57e389','#4a2c6d'],blacksmith:['#ff9b55','#633c35'],guide:['#8be0ff','#315a80'],scout:['#b4e66d','#315b3d'],merchant:['#f2c879','#76513d'],lore:['#d6a8ff','#51416e'],guard:['#d4d9e8','#46506b'],quest:['#e9ecef','#c9a227']};
   const foes = new Map(), live = new Map(); // enemy -> view, effect/shot/strike -> mesh
 
   function resize(width, height) {
@@ -174,13 +170,18 @@ export function createScene(canvas, overlay) {
     waves.instanceMatrix.needsUpdate = true; waves.frustumCulled = false;
 
     const near = (x, y, r = 2400) => Math.abs(x - p.x) < r && Math.abs(y - p.y) < r;
-    for (const { n, m } of npcs) {
-      m.visible = near(n.x, n.y);
-      if (m.visible) {
-        m.position.set(n.x * S, Math.sin(t * 2.1 + n.phase) * .035, n.y * S);
-        m.rotation.y = n.facing || Math.atan2(px - m.position.x, pz - m.position.z);
-        animate(m, { t: t + n.phase, moving: n.moving });
+    for (const entry of npcs) {
+      const n=entry.n,show=near(n.x,n.y);
+      if(!show){if(entry.m)entry.m.visible=false;continue;}
+      if(!entry.m){
+        const colors=roleColors[n.type]||roleColors.quest;
+        entry.m=makeFighter({hair:colors[0],coat:colors[1],weapon:n.type==='guard'?'sword':'fist'});
+        scene.add(entry.m);
       }
+      const m=entry.m;m.visible=true;
+      m.position.set(n.x*S,Math.sin(t*2.1+n.phase)*.035,n.y*S);
+      m.rotation.y=n.facing||Math.atan2(px-m.position.x,pz-m.position.z);
+      animate(m,{t:t+n.phase,moving:n.moving});
     }
     for (const e of game.enemies) {
       const show = e.alive && near(e.x, e.y);
