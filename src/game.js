@@ -2,6 +2,7 @@
 import { WORLD, REGIONS, islandAt, clampWorld, distance } from './world.js';
 import { SETTLEMENTS } from './atlas.js';
 import { updateWorldEvents, recordEventDefeat } from './events.js';
+import { createLootDrops, addMaterial, MATERIALS } from './loot.js';
 import { CORES, FIGHTERS } from './data.js';
 import { derived, gainXp } from './combat.js';
 
@@ -44,7 +45,7 @@ export function createGame(profile, hooks = {}) {
     profile, time: 0, worldEvent: null, eventSequence: 0, nextEventAt: 105,
     player: { x: home.x, y: home.y + 90, vx: 0, vy: 0, facing: 0, moving: false, sailing: false, hp: 0, essence: 0,
       height: 0, rise: 0, swing: 0, attackWait: 0, dashWait: 0, dashTime: 0, invuln: 0, hurtAge: 9, cooldowns: [0, 0, 0], combo: 0, comboTime: 0 },
-    enemies: spawnEnemies(), shots: [], effects: [], texts: [], strikes: [],
+    enemies: spawnEnemies(), shots: [], effects: [], texts: [], strikes: [], loot: [], lootSequence: 0,
     notify: hooks.notify || (() => {}), changed: hooks.changed || (() => {})
   };
   const d = derived(profile);
@@ -88,6 +89,7 @@ export function hurtEnemy(game, e, amount, color = '#fff') {
     game.notify(`Quest complete! +${q.coins} coins`);
   }
   recordEventDefeat(game,e);
+  for (const drop of createLootDrops(e)) game.loot.push({...drop,id:'loot-'+(++game.lootSequence),x:e.x,y:e.y,life:45});
   game.changed();
 }
 
@@ -234,6 +236,17 @@ export function update(game, input, dt) {
     if (s.delay <= 0) { burst(game, s.x, s.y, s.radius, s.color); game.effects.push({ type: 'pillar', x: s.x, y: s.y, r: s.radius * .4, life: .25, color: s.color }); area(game, s.x, s.y, s.radius, s.damage, s.color, s); }
   }
   game.strikes = game.strikes.filter(s => s.delay > 0);
+
+  for (const item of game.loot) {
+    item.life -= dt;
+    if (!item.collected && distance(p,item) < 58) {
+      addMaterial(profile,item.material,item.quantity);
+      item.collected = true;
+      game.notify('+' + item.quantity + ' ' + MATERIALS[item.material].name);
+      game.changed();
+    }
+  }
+  game.loot = game.loot.filter(item => item.life > 0 && !item.collected);
 
   for (const f of game.effects) { f.life -= dt; if (f.type === 'ring') f.r += (f.max - f.r) * Math.min(1, dt * 12); }
   game.effects = game.effects.filter(f => f.life > 0);
