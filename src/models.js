@@ -83,7 +83,7 @@ export function makeFighter({ hair = '#2b2d42', coat = '#d1495b', weapon = 'fist
   return root;
 }
 
-export function animate(model, { t, moving = false, swing = 0, aura = null, air = false, dash = false }) {
+export function animate(model, { t, moving = false, swing = 0, combo = 0, aura = null, air = false, dash = false, hurt = false }) {
   const { body, torso, head, legs, arms, scarf, cape, aura: a } = model.userData;
   const phase = t * (dash ? 19 : 10.5);
   const stride = moving ? Math.sin(phase) : 0;
@@ -92,18 +92,23 @@ export function animate(model, { t, moving = false, swing = 0, aura = null, air 
   legs[1].rotation.x = air ? .52 : -stride * .78;
   legs[0].rotation.z = moving ? -.05 : 0;
   legs[1].rotation.z = moving ? .05 : 0;
-  arms[0].rotation.x = swing > 0 ? -2.2 * Math.min(1, swing * 1.5) : -stride * .48;
-  arms[1].rotation.x = swing > 0 ? .35 : stride * .48;
+  const attackArc = swing > 0 ? Math.sin((1 - Math.min(1, swing)) * Math.PI) : 0;
+  const attackDirection = combo === 1 ? -1 : combo === 2 ? .65 : 1;
+  arms[0].rotation.x = swing > 0 ? -2.5 * attackArc : -stride * .48;
+  arms[1].rotation.x = swing > 0 ? .55 * attackArc : stride * .48;
+  arms[0].rotation.y = swing > 0 ? attackDirection * (.35 + attackArc * .5) : 0;
+  arms[1].rotation.y = swing > 0 ? -attackDirection * .22 : 0;
   arms[0].rotation.z = -.12 + (dash ? -.12 : 0);
   arms[1].rotation.z = .12 + (dash ? .12 : 0);
   body.position.y = bounce + (air ? .06 : 0);
   body.rotation.x = dash ? -.32 : moving ? .12 : 0;
-  body.rotation.z = moving ? Math.sin(phase) * .035 : 0;
-  torso.scale.y = 1.08 + Math.sin(t * 3) * .012;
+  body.rotation.y = swing > 0 ? attackDirection * attackArc * .24 : 0;
+  body.rotation.z = hurt ? .1 : moving ? Math.sin(phase) * .035 : 0;
+  torso.scale.y = 1.08 + Math.sin(t * 3) * .012 + attackArc * .035;
   head.rotation.x = air ? -.08 : Math.sin(t * 1.7) * .025;
   head.rotation.y = moving ? Math.sin(phase * .5) * .035 : Math.sin(t * .7) * .035;
   scarf.rotation.x = moving ? .12 + Math.sin(phase + .8) * .24 : -.72 + Math.sin(t * 2) * .04;
-  cape.rotation.x = dash ? -.35 : moving ? .12 + Math.sin(phase - .7) * .12 : -.04;
+  cape.rotation.x = dash ? -.35 : swing > 0 ? -.2 - attackArc * .2 : moving ? .12 + Math.sin(phase - .7) * .12 : -.04;
   a.visible = !!aura;
   if (aura) {
     a.material.color.set(aura);
