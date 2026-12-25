@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { WORLD, islandAt, clampWorld, distance } from '../src/world.js';
 
 test('world bounds and island layout are valid',()=>{
-  assert.equal(WORLD.width,12000);
-  assert.equal(WORLD.height,9000);
+  assert.equal(WORLD.width,16000);
+  assert.equal(WORLD.height,12000);
   assert.equal(WORLD.islands.length,6);
   for(const island of WORLD.islands){
     assert.ok(island.x-island.rx>0);
