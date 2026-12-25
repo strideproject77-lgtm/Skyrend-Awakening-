@@ -84,3 +84,12 @@ export const REGION_ACTIVITIES = {
   celestial:['Star Acolyte pursuit','Astral beacon repair','Astral Monk’s proving'],
   drowned:['Abyss Knight patrol','Archive key recovery','Drowned King’s gate']
 };
+
+export function regionalDiscovery(profile,islandId) {
+  const places=SETTLEMENTS.filter(place=>place.island===islandId);
+  const found=places.filter(place=>profile.discovered?.includes(place.id)).length;
+  return {found,total:places.length,percent:places.length?Math.round(found/places.length*100):0,complete:places.length>0&&found===places.length};
+}
+export function settlementById(id) {
+  return SETTLEMENTS.find(place=>place.id===id)||null;
+}
