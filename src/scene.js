@@ -4,6 +4,7 @@ import { WORLD, REGIONS, islandAt } from './world.js';
 import { CORES, FIGHTERS } from './data.js';
 import { NPCS } from './map.js';
 import { SETTLEMENTS } from './atlas.js';
+import { createAtmosphere } from './atmosphere.js';
 import { toon, makeFighter, animate, makeBoat } from './models.js';
 
 export const S = 1 / 30;
@@ -21,10 +22,11 @@ export function createScene(canvas, overlay) {
   scene.background = new THREE.Color('#8fd3ff');
   scene.fog = new THREE.Fog('#8fd3ff', 60, 200);
   const camera = new THREE.PerspectiveCamera(60, 1, .5, 500);
-  scene.add(new THREE.HemisphereLight('#f3f7ff', '#45516f', 1.9));
+  const hemisphere = new THREE.HemisphereLight('#f3f7ff', '#45516f', 1.9); scene.add(hemisphere);
   const sun = new THREE.DirectionalLight('#fff0d1', 2.15); sun.position.set(40, 80, 30); scene.add(sun);
   const fill = new THREE.DirectionalLight('#9bc9ff', .48); fill.position.set(-35, 24, -28); scene.add(fill);
   const rim = new THREE.PointLight('#b99cff', .7, 48); scene.add(rim);
+  const atmosphere = createAtmosphere(scene,{sun,fill,hemisphere});
   const label2d = overlay.getContext('2d');
   const view = { width: 1, height: 1, yaw: Math.PI, pitch: .2, dist: 9 };
 
@@ -127,6 +129,8 @@ export function createScene(canvas, overlay) {
   function render(game) {
     const p = game.player, t = game.time, f = FIGHTERS[game.profile.fighter];
     const px = p.x * S, pz = p.y * S;
+    const region = islandAt(p.x,p.y);
+    atmosphere.update(t,region?.biome,px,pz);
     if (player.fighter !== game.profile.fighter) {
       if (player.model) scene.remove(player.model);
       player.model = makeFighter(f); player.fighter = game.profile.fighter; scene.add(player.model);
@@ -210,7 +214,7 @@ export function createScene(canvas, overlay) {
     return url;
   }
 
-  return { render, resize, view, portrait };
+  return { render, resize, view, portrait, dispose: () => atmosphere.dispose() };
 }
 
 function buildWorld(scene) {
