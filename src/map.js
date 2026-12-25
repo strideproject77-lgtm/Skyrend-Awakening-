@@ -20,3 +20,25 @@ export function drawMap(ctx, game, w, h, detailed) {
   }
   ctx.fillStyle = '#ffe45e'; ctx.beginPath(); ctx.arc(game.player.x * sx, game.player.y * sy, detailed ? 6 : 3, 0, TAU); ctx.fill();
 }
+
+
+// Slow, bounded village routines. NPCs stay close to their assigned landmarks.
+for (const [index, npc] of NPCS.entries()) {
+  npc.homeX = npc.x;
+  npc.homeY = npc.y;
+  npc.phase = index * 1.73;
+  npc.moving = false;
+  npc.facing = 0;
+}
+export function updateNpcs(dt, time) {
+  for (const npc of NPCS) {
+    const radius = npc.type === 'dealer' ? 18 : 25;
+    const phase = time * .34 + npc.phase;
+    const nextX = npc.homeX + Math.cos(phase) * radius;
+    const nextY = npc.homeY + Math.sin(phase * .78) * radius * .62;
+    npc.moving = Math.hypot(nextX - npc.x, nextY - npc.y) > .025;
+    if (npc.moving) npc.facing = Math.atan2(nextY - npc.y, nextX - npc.x);
+    npc.x = nextX;
+    npc.y = nextY;
+  }
+}
