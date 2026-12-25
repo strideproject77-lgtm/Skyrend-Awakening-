@@ -91,12 +91,16 @@ function questPanel(npc) {
 }
 
 function mapPanel() {
-  openPanel('World map', `<canvas id="bigmap" width="640" height="480"></canvas><p><small>Fast travel to a discovered island:</small></p>
-    <div class="travel">${WORLD.islands.map((i, n) => `<button data-go="${n}" ${game.profile.seen.includes(i.id) ? '' : 'disabled'}>${i.name}</button>`).join('')}</div>`);
+  const p=game.profile;
+  const places=SETTLEMENTS.filter(place=>p.discovered.includes(place.id)||(place.kind==='capital'&&p.seen.includes(place.island)));
+  openPanel('World map', `<canvas id="bigmap" width="640" height="480"></canvas><p><small>Fast travel to a discovered settlement or regional capital:</small></p>
+    <div class="travel">${places.map(place=>`<button data-place="${place.id}">${place.name}</button>`).join('')}</div>`);
   drawMap($('#bigmap').getContext('2d'), game, 640, 480, true);
-  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => {
-    const l = WORLD.landmarks[b.dataset.go]; Object.assign(game.player, { x: l.x, y: l.y + 90, invuln: 1.5 });
-    closePanel();
+  document.querySelectorAll('[data-place]').forEach(button=>button.onclick=()=>{
+    const place=SETTLEMENTS.find(item=>item.id===button.dataset.place);
+    if(!place)return;
+    Object.assign(game.player,{x:place.x,y:place.y+65,invuln:1.5,vx:0,vy:0});
+    closePanel();notify('Travelled to '+place.name);
   });
 }
 
