@@ -8,7 +8,7 @@ import { ATMOSPHERES, atmosphereFor } from '../src/atmosphere.js';
 import { startWorldEvent } from '../src/events.js';
 import { MATERIALS, createLootDrops, addMaterial, inventoryCount, normalizeInventory, craftConsumable } from '../src/loot.js';
 import { createGame, update, attack, useSkill, hurtEnemy, startQuest, jump, useConsumable } from '../src/game.js';
-import { NPCS, updateNpcs } from '../src/map.js';
+import { NPCS, updateNpcs, nearestNpc, npcsAtSettlement, settlementServiceSummary } from '../src/map.js';
 
 test('levelling grants stat points that can be spent', () => {
   const p = newProfile();
@@ -176,4 +176,12 @@ test('crafted recovery items consume materials and restore player resources', ()
   assert.ok(game.player.hp>20);
   assert.equal(profile.inventory.consumables.vitalityTonic,0);
   assert.equal(craftConsumable(profile,'vitalityTonic'),'materials');
+});
+
+test('nearest NPC lookup prioritizes the quest keeper at the starting settlement', () => {
+  const game=createGame(newProfile());
+  const npc=nearestNpc(game.player,125);
+  assert.equal(npc.type,'quest');
+  assert.ok(npcsAtSettlement('firstlight').length>=4);
+  assert.ok(settlementServiceSummary('firstlight').some(service=>service.type==='blacksmith'));
 });
