@@ -14,8 +14,8 @@ export function spawnEnemies() {
     const region = REGIONS[island.id], L = island.level;
     const places = SETTLEMENTS.filter(s => s.island === island.id);
     // Populate the wilderness between settlements, not the safe village centers.
-    for (let i = 0; i < 18; i++) {
-      const a = i / 18 * Math.PI * 2 + .37;
+    for (let i = 0; i < 28; i++) {
+      const a = i / 28 * Math.PI * 2 + .37;
       const r = .43 + (i % 4) * .115;
       let x = island.x + Math.cos(a) * island.rx * r;
       let y = island.y + Math.sin(a) * island.ry * r;
@@ -36,7 +36,7 @@ function makeEnemy(island, name, x, y, level, boss, elite = false) {
   const hp = Math.round((48 + level * 11) * (boss ? 7 : elite ? 2.25 : 1));
   return { island: island.id, name, boss, elite, level, x, y, homeX: x, homeY: y, hp, maxHp: hp,
     damage: (5 + level * .9) * (boss ? 1.7 : elite ? 1.35 : 1), alive: true, respawn: 0, windup: 0, cooldown: rand(.5, 1.5),
-    slow: 0, flash: 0, facing: 0, moving: false, patrolPhase: rand(0,Math.PI*2), patrolRadius: elite ? 110 : 72 };
+    slow: 0, flash: 0, facing: 0, moving: false, patrolPhase: rand(0,Math.PI*2), patrolRadius: elite ? 155 : 98 };
 }
 
 export function createGame(profile, hooks = {}) {
@@ -286,7 +286,7 @@ function updateEnemy(game, e, dt) {
     return;
   }
   e.flash = Math.max(0, e.flash - dt); e.slow = Math.max(0, e.slow - dt); e.cooldown = Math.max(0, e.cooldown - dt);
-  const d = distance(p, e), leash = Math.hypot(e.x - e.homeX, e.y - e.homeY), reach = e.boss ? 100 : 55;
+  const d = distance(p, e), leash = Math.hypot(e.x - e.homeX, e.y - e.homeY), reach = e.boss ? 112 : 62;
   e.moving = false;
   if (e.windup > 0) {
     e.windup -= dt;
@@ -297,7 +297,7 @@ function updateEnemy(game, e, dt) {
     }
     return;
   }
-  const chase = !p.sailing && d < (e.boss ? 480 : 340) && leash < 600;
+  const chase = !p.sailing && d < (e.boss ? 620 : 430) && leash < 820;
   if (chase && d < reach) { if (e.cooldown <= 0) e.windup = e.boss ? .75 : .5; return; }
   const tx = chase ? p.x : e.homeX + Math.cos(game.time * .32 + e.patrolPhase) * e.patrolRadius, ty = chase ? p.y : e.homeY + Math.sin(game.time * .25 + e.patrolPhase) * e.patrolRadius * .62, td = Math.hypot(tx - e.x, ty - e.y);
   if (td < 8) { if (!chase) e.hp = e.maxHp; return; }
