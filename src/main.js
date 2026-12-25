@@ -3,7 +3,7 @@ import { WORLD, REGIONS, islandAt, distance } from './world.js';
 import { CORES, FIGHTERS, STATS } from './data.js';
 import { newProfile, derived, xpToNext, spendPoint, buyCore } from './combat.js';
 import { createGame, update, attack, dash, jump, useSkill, startQuest } from './game.js';
-import { drawMap, NPCS } from './map.js';
+import { drawMap, NPCS, updateNpcs } from './map.js';
 import { createScene } from './scene.js';
 import './style.css';
 
@@ -159,7 +159,9 @@ $('#attack').addEventListener('pointerdown', e => { e.preventDefault(); attackHe
 $('#dash').addEventListener('pointerdown', e => { e.preventDefault(); dash(game); });
 $('#jump').addEventListener('pointerdown', e => { e.preventDefault(); jump(game); });
 let look = null;
-canvas.addEventListener('pointerdown', e => { look = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointerdown', e => { e.preventDefault(); look = { id: e.pointerId, x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('dblclick', e => e.preventDefault());
+document.addEventListener('contextmenu', e => { if (e.target.closest('#app')) e.preventDefault(); });
 canvas.addEventListener('pointermove', e => {
   if (!look || look.id !== e.pointerId) return;
   const v = scene.view;
@@ -183,6 +185,7 @@ function frame(now) {
       for (const k of keys) if (MOVE[k]) { x += MOVE[k][0]; y += MOVE[k][1]; }
       const sin = Math.sin(scene.view.yaw), cos = Math.cos(scene.view.yaw);
       update(game, { x: -cos * x - sin * y, y: sin * x - cos * y }, dt);
+      updateNpcs(dt, game.time);
       if (keys.has('q')) scene.view.yaw += dt * 2.2;
       if (keys.has('r')) scene.view.yaw -= dt * 2.2;
       if ((saveClock += dt) > 5) { saveClock = 0; save(); }
