@@ -111,8 +111,8 @@ export function createScene(canvas, overlay) {
     for (const item of game.loot) {
       const m=put(item,()=>{
         const material=new THREE.MeshStandardMaterial({color:item.color,emissive:item.color,emissiveIntensity:.72,metalness:.28,roughness:.3});
-        const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(item.rare?.34:.23,0),material);
-        const halo=new THREE.Mesh(new THREE.TorusGeometry(item.rare?.42:.3,.025,5,16),new THREE.MeshBasicMaterial({color:item.color,transparent:true,opacity:.65}));
+        const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(item.rare ? .34 : .23,0),material);
+        const halo=new THREE.Mesh(new THREE.TorusGeometry(item.rare ? .42 : .3,.025,5,16),new THREE.MeshBasicMaterial({color:item.color,transparent:true,opacity:.65}));
         halo.rotation.x=Math.PI/2;crystal.add(halo);return crystal;
       });
       m.position.set(item.x*S,.42+Math.sin(t*3+item.x)*.09,item.y*S);
