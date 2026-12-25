@@ -30,10 +30,10 @@ export function spawnEnemies() {
   return list;
 }
 
-function makeEnemy(island, name, x, y, level, boss) {
-  const hp = Math.round((48 + level * 11) * (boss ? 7 : 1));
-  return { island: island.id, name, boss, level, x, y, homeX: x, homeY: y, hp, maxHp: hp,
-    damage: (5 + level * .9) * (boss ? 1.7 : 1), alive: true, respawn: 0, windup: 0, cooldown: rand(.5, 1.5),
+function makeEnemy(island, name, x, y, level, boss, elite = false) {
+  const hp = Math.round((48 + level * 11) * (boss ? 7 : elite ? 2.25 : 1));
+  return { island: island.id, name, boss, elite, level, x, y, homeX: x, homeY: y, hp, maxHp: hp,
+    damage: (5 + level * .9) * (boss ? 1.7 : elite ? 1.35 : 1), alive: true, respawn: 0, windup: 0, cooldown: rand(.5, 1.5),
     slow: 0, flash: 0, facing: 0, moving: false };
 }
 
@@ -76,8 +76,8 @@ export function hurtEnemy(game, e, amount, color = '#fff') {
   e.alive = false; e.respawn = e.boss ? 90 : 14;
   burst(game, e.x, e.y, 70, color);
   const profile = game.profile;
-  const xp = Math.round((14 + e.level * 5) * (e.boss ? 8 : 1));
-  const coins = Math.round((8 + e.level * 2) * (e.boss ? 10 : 1));
+  const xp = Math.round((14 + e.level * 5) * (e.boss ? 8 : e.elite ? 2.4 : 1));
+  const coins = Math.round((8 + e.level * 2) * (e.boss ? 10 : e.elite ? 2.2 : 1));
   profile.coins += coins;
   reward(game, xp);
   if (e.boss && !profile.bosses.includes(e.island)) { profile.bosses.push(e.island); game.notify(`BOSS DOWN: ${e.name}!`); }
@@ -99,7 +99,7 @@ function reward(game, xp) {
 export function startQuest(game, islandId) {
   const island = WORLD.islands.find(i => i.id === islandId);
   game.profile.quest = { island: islandId, done: 0, need: 8, xp: 100 + island.level * 60, coins: 150 + island.level * 24 };
-  game.notify(`Quest: defeat 5 ${REGIONS[islandId].foe}`);
+  game.notify(`Quest: defeat 8 ${REGIONS[islandId].foe}`);
   game.changed();
 }
 
