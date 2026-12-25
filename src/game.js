@@ -197,7 +197,7 @@ export function useConsumable(game,id) {
   }
   if(!consumeConsumable(game.profile,id)){game.notify('No '+item.name+' available');return false;}
   if(needsHealth)p.hp=Math.min(d.maxHp,p.hp+d.maxHp*item.amount);
-  if(needsEssence)p.essence=Math.min(d.maxEssence,p.essence+d.maxEssence*(item.effect==='both'?.25:item.amount));
+  if(needsEssence)p.essence=Math.min(d.maxEssence,p.essence+d.maxEssence*(item.effect==='both' ? .25 : item.amount));
   game.notify('Used '+item.name);
   game.changed();return true;
 }
