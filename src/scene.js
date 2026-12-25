@@ -251,8 +251,8 @@ function buildWorld(scene) {
     const places=SETTLEMENTS.filter(p=>p.island===island.id);
     const clear=(px,pz)=>places.every(p=>Math.hypot(px-p.x*S,pz-p.y*S)>p.radius*S*.62);
     const spots=[];
-    for(let i=0;i<190;i++){
-      const a=i*2.399,r=Math.sqrt((i+.5)/190)*.9;
+    for(let i=0;i<360;i++){
+      const a=i*2.399,r=Math.sqrt((i+.5)/360)*.91;
       const tx=x+Math.cos(a)*rx*r,tz=z+Math.sin(a)*rz*r;
       if(clear(tx,tz)&&i%3!==0)spots.push([tx,tz,.68+(i%7)*.12]);
     }
