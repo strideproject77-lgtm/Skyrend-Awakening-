@@ -20,7 +20,7 @@ export function createScene(canvas, overlay) {
   scene.add(new THREE.HemisphereLight('#ffffff', '#5a6b8c', 1.7));
   const sun = new THREE.DirectionalLight('#fff2d6', 1.6); sun.position.set(40, 80, 30); scene.add(sun);
   const label2d = overlay.getContext('2d');
-  const view = { width: 1, height: 1, yaw: Math.PI, pitch: .52, dist: 16 };
+  const view = { width: 1, height: 1, yaw: Math.PI, pitch: .2, dist: 9 };
 
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), toon('#1f8fc4'));
   sea.rotation.x = -Math.PI / 2; sea.position.set(WORLD.width * S / 2, -.9, WORLD.height * S / 2); scene.add(sea);
@@ -28,7 +28,9 @@ export function createScene(canvas, overlay) {
   scene.add(waves);
   const dummy = new THREE.Object3D();
 
-  buildWorld(scene);
+  const solids = buildWorld(scene); // buildings the camera must not hide behind
+  scene.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster(), target = new THREE.Vector3(), back = new THREE.Vector3();
 
   const player = { model: null, fighter: null, boat: makeBoat() };
   scene.add(player.boat);
@@ -41,7 +43,7 @@ export function createScene(canvas, overlay) {
   function resize(width, height) {
     view.width = width; view.height = height;
     renderer.setSize(width, height, false);
-    camera.aspect = width / height; camera.fov = width < height ? 68 : 55; camera.updateProjectionMatrix();
+    camera.aspect = width / height; camera.fov = width < height ? 70 : 58; camera.updateProjectionMatrix();
     const dpr = Math.min(devicePixelRatio || 1, 2);
     overlay.width = width * dpr; overlay.height = height * dpr; label2d.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
@@ -131,8 +133,14 @@ export function createScene(canvas, overlay) {
 
     // third-person camera behind the player
     const flatDist = Math.cos(view.pitch) * view.dist;
-    camera.position.set(px - Math.sin(view.yaw) * flatDist, 2 + Math.sin(view.pitch) * view.dist + p.height * .5, pz - Math.cos(view.yaw) * flatDist);
-    camera.lookAt(px, 2 + p.height * .5, pz);
+    camera.position.set(px - Math.sin(view.yaw) * flatDist, 2.4 + Math.sin(view.pitch) * view.dist + p.height * .5, pz - Math.cos(view.yaw) * flatDist);
+    // aim above the head so the player sits low on screen and the horizon stays visible
+    target.set(px, 2.4 + p.height, pz);
+    back.copy(camera.position).sub(target);
+    ray.set(target, back.clone().normalize()); ray.far = back.length();
+    const hit = ray.intersectObjects(solids, false)[0];
+    if (hit) camera.position.copy(target).addScaledVector(ray.ray.direction, Math.max(1.5, hit.distance - .6));
+    camera.lookAt(px, 3.1 + p.height * .5, pz);
 
     for (let i = 0; i < 260; i++) {
       const gx = (Math.floor(px / 12) + (i % 20) - 10) * 12 + Math.sin(i * 7.3) * 5;
@@ -198,7 +206,7 @@ function buildWorld(scene) {
   };
   const disc = new THREE.CylinderGeometry(1, 1.08, 1, 56), cone = new THREE.ConeGeometry(1, 1, 7), box = new THREE.BoxGeometry(1, 1, 1);
   const trunk = new THREE.CylinderGeometry(.25, .4, 2, 6), crown = new THREE.IcosahedronGeometry(1.5, 0), rock = new THREE.DodecahedronGeometry(1, 0);
-  const dummy = new THREE.Object3D();
+  const dummy = new THREE.Object3D(), solids = [];
   for (const [n, island] of WORLD.islands.entries()) {
     const x = island.x * S, z = island.y * S, rx = island.rx * S, rz = island.ry * S;
     mesh(disc, '#e8d29a', x, -.62, z, rx, 1, rz);
@@ -228,9 +236,11 @@ function buildWorld(scene) {
     // village / shrine at the landmark
     const lx = land.x * S, lz = (land.y - 110) * S;
     for (const [dx, dz, s] of [[0, 0, 1], [-7, 2, .7], [7, 1.5, .75]]) {
-      mesh(box, '#f4ead2', lx + dx, 1.6 * s, lz + dz, 4.6 * s, 3.2 * s, 3.6 * s);
-      mesh(cone, '#c1384c', lx + dx, 4.4 * s, lz + dz, 4 * s, 2.6 * s, 3.4 * s).rotation.y = Math.PI / 7;
+      const wall = mesh(box, '#f4ead2', lx + dx, 1.6 * s, lz + dz, 4.6 * s, 3.2 * s, 3.6 * s);
+      const roof = mesh(cone, '#c1384c', lx + dx, 4.4 * s, lz + dz, 4 * s, 2.6 * s, 3.4 * s);
+      roof.rotation.y = Math.PI / 7; solids.push(wall, roof);
       mesh(box, '#4a3326', lx + dx, .9 * s, lz + dz + 1.82 * s, 1.1 * s, 1.8 * s, .1);
     }
   }
+  return solids;
 }

@@ -164,11 +164,11 @@ canvas.addEventListener('pointermove', e => {
   if (!look || look.id !== e.pointerId) return;
   const v = scene.view;
   v.yaw -= (e.clientX - look.x) * .007;
-  v.pitch = Math.max(.12, Math.min(1.1, v.pitch + (e.clientY - look.y) * .004));
+  v.pitch = Math.max(.02, Math.min(.9, v.pitch + (e.clientY - look.y) * .004));
   look.x = e.clientX; look.y = e.clientY;
 });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => canvas.addEventListener(n, e => { if (look?.id === e.pointerId) look = null; }));
-canvas.addEventListener('wheel', e => { scene.view.dist = Math.max(8, Math.min(24, scene.view.dist + e.deltaY * .01)); }, { passive: true });
+canvas.addEventListener('wheel', e => { scene.view.dist = Math.max(6, Math.min(18, scene.view.dist + e.deltaY * .01)); }, { passive: true });
 $('#talk').onclick = interact;
 $('#statsBtn').onclick = statsPanel;
 $('#coreBtn').onclick = () => corePanel(false);
