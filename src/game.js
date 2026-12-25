@@ -1,5 +1,6 @@
 // Simulation: player, enemies, skills and quests. Rendering and DOM live elsewhere.
 import { WORLD, REGIONS, islandAt, clampWorld, distance } from './world.js';
+import { SETTLEMENTS } from './atlas.js';
 import { CORES, FIGHTERS } from './data.js';
 import { derived, gainXp } from './combat.js';
 
@@ -9,15 +10,22 @@ export function spawnEnemies() {
   const list = [];
   for (const island of WORLD.islands) {
     const region = REGIONS[island.id], L = island.level;
-    for (let i = 0; i < 9; i++) {
-      const a = i / 9 * Math.PI * 2 + .6, r = .4 + (i % 3) * .16;
-      let x = island.x + Math.cos(a) * island.rx * r, y = island.y + Math.sin(a) * island.ry * r;
-      // keep villages safe: nobody spawns within aggro range of the landmark
-      const land = WORLD.landmarks[WORLD.islands.indexOf(island)], d = Math.hypot(x - land.x, y - land.y);
-      if (d < 540) { x = land.x + (d ? (x - land.x) / d : 1) * 540; y = land.y + (d ? (y - land.y) / d : 0) * 540; }
-      list.push(makeEnemy(island, region.foe, x, y, L, false));
+    const places = SETTLEMENTS.filter(s => s.island === island.id);
+    // Populate the wilderness between settlements, not the safe village centers.
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * Math.PI * 2 + .37;
+      const r = .43 + (i % 4) * .115;
+      let x = island.x + Math.cos(a) * island.rx * r;
+      let y = island.y + Math.sin(a) * island.ry * r;
+      for (const place of places) {
+        const dx=x-place.x,dy=y-place.y,d=Math.hypot(dx,dy);
+        const safe=place.radius+310;
+        if(d<safe){const k=safe/(d||1);x=place.x+dx*k;y=place.y+dy*k;}
+      }
+      const elite = i % 6 === 5;
+      list.push(makeEnemy(island, elite ? 'Elite '+region.foe : region.foe, x, y, L + (elite?3:0), false, elite));
     }
-    list.push(makeEnemy(island, region.boss, island.x + island.rx * .5, island.y - island.ry * .35, L + 4, true));
+    list.push(makeEnemy(island, region.boss, island.x + island.rx * .55, island.y - island.ry * .38, L + 5, true, true));
   }
   return list;
 }
@@ -90,7 +98,7 @@ function reward(game, xp) {
 
 export function startQuest(game, islandId) {
   const island = WORLD.islands.find(i => i.id === islandId);
-  game.profile.quest = { island: islandId, done: 0, need: 5, xp: 60 + island.level * 45, coins: 90 + island.level * 16 };
+  game.profile.quest = { island: islandId, done: 0, need: 8, xp: 100 + island.level * 60, coins: 150 + island.level * 24 };
   game.notify(`Quest: defeat 5 ${REGIONS[islandId].foe}`);
   game.changed();
 }
@@ -264,7 +272,7 @@ function updateEnemy(game, e, dt) {
 
 function damagePlayer(game, amount) {
   const p = game.player;
-  p.hp -= amount; p.hurtAge = 0; p.invuln = .35;
+  p.hp -= amount * (1 - derived(game.profile).damageReduction); p.hurtAge = 0; p.invuln = .35;
   game.texts.push({ x: p.x, y: p.y - 70, text: '-' + Math.round(amount), color: '#ff6b7a', life: .8 });
   if (p.hp > 0) return;
   const home = WORLD.landmarks[0], d = derived(game.profile);
