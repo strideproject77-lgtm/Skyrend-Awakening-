@@ -6,8 +6,8 @@ import { WORLD, islandAt } from '../src/world.js';
 import { SETTLEMENTS } from '../src/atlas.js';
 import { ATMOSPHERES, atmosphereFor } from '../src/atmosphere.js';
 import { startWorldEvent } from '../src/events.js';
-import { MATERIALS, createLootDrops, addMaterial, inventoryCount, normalizeInventory } from '../src/loot.js';
-import { createGame, update, attack, useSkill, hurtEnemy, startQuest, jump } from '../src/game.js';
+import { MATERIALS, createLootDrops, addMaterial, inventoryCount, normalizeInventory, craftConsumable } from '../src/loot.js';
+import { createGame, update, attack, useSkill, hurtEnemy, startQuest, jump, useConsumable } from '../src/game.js';
 import { NPCS, updateNpcs } from '../src/map.js';
 
 test('levelling grants stat points that can be spent', () => {
@@ -160,4 +160,18 @@ test('regional enemies drop materials and inventory stacks persist', () => {
   assert.equal(inventoryCount(profile),5);
   assert.equal(normalizeInventory(profile.inventory).materials.tideglass,5);
   assert.equal(Object.keys(MATERIALS).length,7);
+});
+
+test('crafted recovery items consume materials and restore player resources', () => {
+  const profile=newProfile();
+  addMaterial(profile,'wildseed',2);
+  addMaterial(profile,'tideglass',1);
+  assert.equal(craftConsumable(profile,'vitalityTonic'),'crafted');
+  assert.equal(profile.inventory.consumables.vitalityTonic,1);
+  const game=createGame(profile);
+  game.player.hp=20;
+  assert.ok(useConsumable(game,'vitalityTonic'));
+  assert.ok(game.player.hp>20);
+  assert.equal(profile.inventory.consumables.vitalityTonic,0);
+  assert.equal(craftConsumable(profile,'vitalityTonic'),'materials');
 });
