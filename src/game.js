@@ -218,7 +218,7 @@ export function update(game, input, dt) {
   p.moving = len > .1;
   if (p.moving) p.facing = Math.atan2(input.y, input.x);
   p.sailing = !islandAt(p.x, p.y);
-  const speed = p.sailing ? 560 : d.speed;
+  const speed = p.sailing ? 680 : d.speed * 1.18;
   const targetVX = p.dashTime > 0 ? Math.cos(p.facing) * 1100 : input.x * m * speed;
   const targetVY = p.dashTime > 0 ? Math.sin(p.facing) * 1100 : input.y * m * speed;
   const response = p.dashTime > 0 ? 22 : p.moving ? 10 : 13;
