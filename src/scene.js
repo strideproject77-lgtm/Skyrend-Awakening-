@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { WORLD, REGIONS, islandAt } from './world.js';
 import { CORES, FIGHTERS } from './data.js';
 import { NPCS } from './map.js';
+import { SETTLEMENTS } from './atlas.js';
 import { toon, makeFighter, animate, makeBoat } from './models.js';
 
 export const S = 1 / 30;
@@ -40,7 +41,9 @@ export function createScene(canvas, overlay) {
   const player = { model: null, fighter: null, boat: makeBoat() };
   scene.add(player.boat);
   const npcs = NPCS.map(n => {
-    const m = makeFighter(n.type === 'dealer' ? { hair: '#57e389', coat: '#4a2c6d' } : { hair: '#e9ecef', coat: '#c9a227' });
+    const roleColors = {dealer:['#57e389','#4a2c6d'],blacksmith:['#ff9b55','#633c35'],guide:['#8be0ff','#315a80'],scout:['#b4e66d','#315b3d'],merchant:['#f2c879','#76513d'],lore:['#d6a8ff','#51416e'],guard:['#d4d9e8','#46506b'],quest:['#e9ecef','#c9a227']};
+    const colors = roleColors[n.type] || roleColors.quest;
+    const m = makeFighter({ hair: colors[0], coat: colors[1], weapon: n.type === 'guard' ? 'sword' : 'fist' });
     m.position.set(n.x * S, 0, n.y * S); scene.add(m); return { n, m };
   });
   const foes = new Map(), live = new Map(); // enemy -> view, effect/shot/strike -> mesh
@@ -69,8 +72,8 @@ export function createScene(canvas, overlay) {
   function foeView(e) {
     const color = REGIONS[e.island].color;
     const model = makeFighter({ hair: e.boss ? '#f1f1f1' : color, coat: e.boss ? color : '#3d3552', weapon: e.boss ? 'sword' : 'fist', foe: true });
-    if (e.boss) model.scale.setScalar(1.8);
-    const warn = new THREE.Mesh(new THREE.CircleGeometry((e.boss ? 120 : 75) * S, 24), new THREE.MeshBasicMaterial({ color: '#ff2d55', transparent: true, opacity: .4, depthWrite: false }));
+    if (e.boss) model.scale.setScalar(2.15); else if (e.elite) model.scale.setScalar(1.28);
+    const warn = new THREE.Mesh(new THREE.CircleGeometry((e.boss ? 150 : e.elite ? 96 : 75) * S, 24), new THREE.MeshBasicMaterial({ color: '#ff2d55', transparent: true, opacity: .4, depthWrite: false }));
     warn.rotation.x = -Math.PI / 2; scene.add(model, warn);
     return { model, warn };
   }
@@ -180,14 +183,14 @@ export function createScene(canvas, overlay) {
     renderer.render(scene, camera);
 
     label2d.clearRect(0, 0, view.width, view.height);
-    for (const { n } of npcs) if (near(n.x, n.y, 900)) label(n.type === 'dealer' ? '◆ ' + n.name : '❗ ' + n.name, n.x * S, 3.9, n.y * S, 13, '#ffe8a3');
+    for (const { n } of npcs) if (near(n.x, n.y, 900)) label((n.type === 'quest' ? '❗ ' : n.type === 'dealer' ? '◆ ' : n.type === 'blacksmith' ? '⚒ ' : n.type === 'guide' ? '✦ ' : n.type === 'scout' ? '⌖ ' : n.type === 'merchant' ? '◈ ' : n.type === 'lore' ? '✧ ' : '◆ ') + n.name, n.x * S, 3.9, n.y * S, 12, n.type === 'quest' ? '#ffe8a3' : '#d8f0ff');
     for (const l of WORLD.landmarks) if (near(l.x, l.y, 1400)) label(l.name, l.x * S, 7.5, (l.y - 110) * S, 14, '#ffe8a3');
     for (const e of game.enemies) {
       if (!e.alive || !near(e.x, e.y, e.boss ? 1200 : 700)) continue;
-      const h = e.boss ? 6.8 : 3.8, at = project(e.x * S, h, e.y * S);
+      const h = e.boss ? 7.4 : e.elite ? 4.7 : 3.8, at = project(e.x * S, h, e.y * S);
       if (!at) continue;
-      label(`${e.name} · ${e.level}`, e.x * S, h + .35, e.y * S, e.boss ? 14 : 11, e.boss ? '#ffb3c1' : '#fff');
-      const w = e.boss ? 90 : 46;
+      label(`${e.boss ? '♛ ' : e.elite ? '◆ ' : ''}${e.name} · ${e.level}`, e.x * S, h + .35, e.y * S, e.boss ? 15 : e.elite ? 12 : 11, e.boss ? '#ffb3c1' : e.elite ? '#ffc66d' : '#fff');
+      const w = e.boss ? 110 : e.elite ? 64 : 46;
       label2d.fillStyle = '#140f26'; label2d.fillRect(at[0] - w / 2 - 1, at[1] - 1, w + 2, 7);
       label2d.fillStyle = '#ff5d6c'; label2d.fillRect(at[0] - w / 2, at[1], w * Math.max(0, e.hp / e.maxHp), 5);
     }
@@ -211,46 +214,113 @@ export function createScene(canvas, overlay) {
 }
 
 function buildWorld(scene) {
-  const mesh = (geo, color, x, y, z, sx = 1, sy = 1, sz = 1) => {
-    const m = new THREE.Mesh(geo, toon(color)); m.position.set(x, y, z); m.scale.set(sx, sy, sz); scene.add(m); return m;
+  const mesh = (geo, color, x, y, z, sx = 1, sy = 1, sz = 1, material = null) => {
+    const m = new THREE.Mesh(geo, material || toon(color));
+    m.position.set(x, y, z); m.scale.set(sx, sy, sz); scene.add(m); return m;
   };
-  const disc = new THREE.CylinderGeometry(1, 1.08, 1, 56), cone = new THREE.ConeGeometry(1, 1, 7), box = new THREE.BoxGeometry(1, 1, 1);
-  const trunk = new THREE.CylinderGeometry(.25, .4, 2, 6), crown = new THREE.IcosahedronGeometry(1.5, 0), rock = new THREE.DodecahedronGeometry(1, 0);
+  const disc = new THREE.CylinderGeometry(1, 1.08, 1, 64);
+  const cone = new THREE.ConeGeometry(1, 1, 8);
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const trunk = new THREE.CylinderGeometry(.25, .42, 2.2, 7);
+  const crown = new THREE.IcosahedronGeometry(1.5, 1);
+  const rock = new THREE.DodecahedronGeometry(1, 0);
   const dummy = new THREE.Object3D(), solids = [];
+  const accent = {coast:'#d5b17c',forest:'#b8a17a',volcanic:'#44353b',ice:'#b8d7e8',mystic:'#b7a4d8',ruins:'#7eaaa4'};
+  const roofColor = {coast:'#c85b48',forest:'#5b7048',volcanic:'#563b42',ice:'#668ba9',mystic:'#7660a6',ruins:'#3d7478'};
+  const treeColor = {coast:'#2e956d',forest:'#246c42',volcanic:'#5c493f',ice:'#648f9b',mystic:'#806bb2',ruins:'#397b70'};
   for (const [n, island] of WORLD.islands.entries()) {
-    const x = island.x * S, z = island.y * S, rx = island.rx * S, rz = island.ry * S;
-    mesh(disc, '#e8d29a', x, -.62, z, rx, 1, rz);
-    mesh(disc, GRASS[island.biome], x, -.5, z, rx * .93, 1, rz * .93);
-    const land = WORLD.landmarks[n];
-    const clear = (px, pz) => Math.hypot(px - land.x * S, pz - land.y * S) > 9;
-    const spots = [];
-    for (let i = 0; i < 90; i++) {
-      const a = i * 2.399, r = Math.sqrt((i + .5) / 90) * .9, tx = x + Math.cos(a) * rx * r, tz = z + Math.sin(a) * rz * r;
-      if (clear(tx, tz) && i % 2 === 0) spots.push([tx, tz, .7 + (i % 5) * .14]);
+    const x=island.x*S,z=island.y*S,rx=island.rx*S,rz=island.ry*S;
+    mesh(disc,'#e8d29a',x,-.62,z,rx,1,rz);
+    mesh(disc,GRASS[island.biome],x,-.5,z,rx*.93,1,rz*.93);
+    mesh(new THREE.CylinderGeometry(1,1.12,.35,64),PEAK[island.biome],x,-1.05,z,rx*.91,1,rz*.91);
+    const places=SETTLEMENTS.filter(p=>p.island===island.id);
+    const clear=(px,pz)=>places.every(p=>Math.hypot(px-p.x*S,pz-p.y*S)>p.radius*S*.62);
+    const spots=[];
+    for(let i=0;i<190;i++){
+      const a=i*2.399,r=Math.sqrt((i+.5)/190)*.9;
+      const tx=x+Math.cos(a)*rx*r,tz=z+Math.sin(a)*rz*r;
+      if(clear(tx,tz)&&i%3!==0)spots.push([tx,tz,.68+(i%7)*.12]);
     }
-    const trees = [[trunk, '#7a5236', 1], [crown, LEAF[island.biome], 2.8]].map(([geo, color, h]) => {
-      const inst = new THREE.InstancedMesh(geo, toon(color), spots.length);
-      spots.forEach(([tx, tz, s], i) => { dummy.position.set(tx, h * s, tz); dummy.scale.setScalar(s); dummy.rotation.set(0, i, 0); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); });
-      scene.add(inst); return inst;
+    const trees=[[trunk,'#7a5236',1],[crown,treeColor[island.biome],2.8]].map(([geo,color,h])=>{
+      const inst=new THREE.InstancedMesh(geo,toon(color),spots.length);
+      spots.forEach(([tx,tz,scale],i)=>{
+        dummy.position.set(tx,h*scale,tz);dummy.scale.setScalar(scale);
+        dummy.rotation.set(0,i*.71,0);dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);
+      });
+      inst.computeBoundingSphere();scene.add(inst);return inst;
     });
-    trees.forEach(tr => tr.computeBoundingSphere());
-    for (let i = 0; i < 30; i++) {
-      const a = i * 1.7, tx = x + Math.cos(a) * rx * .94, tz = z + Math.sin(a) * rz * .94, s = .5 + (i % 4) * .35;
-      mesh(rock, PEAK[island.biome], tx, s * .3, tz, s, s, s);
+    // Dense shoreline detail and biome-specific rock formations.
+    for(let i=0;i<54;i++){
+      const a=i*2.399,tx=x+Math.cos(a)*rx*.94,tz=z+Math.sin(a)*rz*.94,scale=.45+(i%5)*.22;
+      mesh(rock,PEAK[island.biome],tx,scale*.28,tz,scale,scale*.7,scale);
     }
-    // mountains on the far rim
-    for (const [dx, dz, h] of [[-.62, -.7, 13], [-.34, -.88, 19], [-.04, -.93, 11]]) {
-      mesh(cone, PEAK[island.biome], x + rx * dx, h / 2, z + rz * dz, h * .42, h, h * .42);
-      mesh(cone, island.biome === 'volcanic' ? '#ff7a45' : '#ffffff', x + rx * dx, h * .875, z + rz * dz, h * .11, h * .26, h * .11);
+    for(const [dx,dz,h] of [[-.62,-.7,13],[-.34,-.88,19],[-.04,-.93,11],[.42,.86,9]]){
+      mesh(cone,PEAK[island.biome],x+rx*dx,h/2,z+rz*dz,h*.42,h,h*.42);
+      mesh(cone,island.biome==='volcanic'?'#ff7a45':'#ffffff',x+rx*dx,h*.875,z+rz*dz,h*.11,h*.26,h*.11);
     }
-    // village / shrine at the landmark
-    const lx = land.x * S, lz = (land.y - 110) * S;
-    for (const [dx, dz, s] of [[0, 0, 1], [-7, 2, .7], [7, 1.5, .75]]) {
-      const wall = mesh(box, '#f4ead2', lx + dx, 1.6 * s, lz + dz, 4.6 * s, 3.2 * s, 3.6 * s);
-      const roof = mesh(cone, '#c1384c', lx + dx, 4.4 * s, lz + dz, 4 * s, 2.6 * s, 3.4 * s);
-      roof.rotation.y = Math.PI / 7; solids.push(wall, roof);
-      mesh(box, '#4a3326', lx + dx, .9 * s, lz + dz + 1.82 * s, 1.1 * s, 1.8 * s, .1);
+    // Each island gets a distinct settlement network instead of one village landmark.
+    for(const [pi,place] of places.entries()){
+      const lx=place.x*S,lz=place.y*S,scale=place.kind==='capital'?1.18:place.kind==='dungeon'?.72:.88;
+      const count=place.kind==='capital'?8:place.kind==='village'?5:place.kind==='outpost'?4:3;
+      const plaza=mesh(new THREE.CylinderGeometry(1,1, .16, 32),accent[island.biome],lx,.08,lz,place.radius*S*.68,1,place.radius*S*.68);
+      plaza.material=toon(accent[island.biome]);
+      const path=mesh(new THREE.RingGeometry(place.radius*S*.68,place.radius*S*.76,48),'#ffffff',lx,.13,lz,1,1,1);
+      path.rotation.x=-Math.PI/2;path.material=toon('#d8c9a6');
+      for(let j=0;j<count;j++){
+        const angle=j/count*Math.PI*2+pi*.31;
+        const distance=place.radius*S*(.3+(j%2)*.24);
+        const bx=lx+Math.cos(angle)*distance,bz=lz+Math.sin(angle)*distance;
+        const size=scale*(.72+(j%3)*.12);
+        if(place.kind==='dungeon'||place.kind==='shrine'){
+          const pillar=mesh(cone,roofColor[island.biome],bx,2.4*size,bz,1.1*size,4.8*size,1.1*size);
+          pillar.rotation.z=(j%2?-.08:.08);
+          mesh(new THREE.TorusGeometry(1.3*size,.12*size,6,16),island.accent,bx,4.5*size,bz,1,1,1);
+          continue;
+        }
+        const wall=mesh(box,place.kind==='outpost'?'#777d87':'#f1e6ce',bx,1.55*size,bz,3.7*size,3.1*size,3.3*size);
+        const roof=mesh(cone,roofColor[island.biome],bx,4.05*size,bz,3.8*size,2.25*size,3.5*size);
+        roof.rotation.y=angle*.2;
+        solids.push(wall,roof);
+        mesh(box,'#49342d',bx, .86*size,bz+1.68*size, .88*size,1.7*size,.1);
+        if(j%2===0)mesh(box,accent[island.biome],bx+2.05*size,1.25*size,bz, .28*size,2.5*size,.28*size);
+      }
+      if(place.kind==='capital'||place.kind==='outpost'){
+        const tower=mesh(box,place.kind==='capital'?'#e6d8bd':'#6b7182',lx,5.5*scale,lz-place.radius*S*.35,1.4*scale,11*scale,1.4*scale);
+        const top=mesh(cone,roofColor[island.biome],lx,11*scale,lz-place.radius*S*.35,1.8*scale,2.8*scale,1.8*scale);
+        solids.push(tower,top);
+      }
+      if(island.biome==='coast'||island.biome==='ruins'){
+        const dock=mesh(box,'#8a5a36',lx, .05,lz+place.radius*S*.9,1.3*scale,.22,place.radius*S*.75);
+        mesh(box,'#6b4226',lx, .55,lz+place.radius*S*.9,.12,.95,.12);
+      }
+      // Lamps and banners give settlements readable silhouettes at a distance.
+      for(let k=0;k<3;k++){
+        const a=k*2.094,px=lx+Math.cos(a)*place.radius*S*.54,pz=lz+Math.sin(a)*place.radius*S*.54;
+        mesh(new THREE.CylinderGeometry(.055,.08,2.2,6),'#49342d',px,1.1,pz);
+        mesh(new THREE.SphereGeometry(.22,8,8),island.accent,px,2.25,pz);
+      }
+    }
+    // Ruined arches and crystal clusters act as biome landmarks.
+    for(let i=0;i<9;i++){
+      const a=i*2.399,tx=x+Math.cos(a)*rx*.52,tz=z+Math.sin(a)*rz*.52;
+      if(island.biome==='mystic'||island.biome==='ruins'){
+        const crystal=mesh(cone,island.accent,tx,1.7,tz,.48,3.4,.48);
+        crystal.rotation.z=Math.sin(i)*.18;
+      }else if(island.biome==='volcanic'){
+        mesh(rock,'#3c3034',tx,.7,tz,1.2,1.8,1.1);
+        if(i%3===0)mesh(new THREE.SphereGeometry(.5,8,8),'#ff7043',tx,.25,tz,1.3,.3,1.3);
+      }
     }
   }
+  // A soft star/lantern field adds depth without shadow-map cost.
+  const particles=new THREE.BufferGeometry(),positions=new Float32Array(240*3);
+  for(let i=0;i<240;i++){
+    positions[i*3]=(i*7919%WORLD.width)*S;
+    positions[i*3+1]=4+(i*37%35);
+    positions[i*3+2]=(i*3571%WORLD.height)*S;
+  }
+  particles.setAttribute('position',new THREE.BufferAttribute(positions,3));
+  const stars=new THREE.Points(particles,new THREE.PointsMaterial({color:'#d8efff',size:.055,transparent:true,opacity:.58,depthWrite:false}));
+  scene.add(stars);
   return solids;
 }
