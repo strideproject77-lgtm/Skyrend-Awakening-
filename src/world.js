@@ -1,14 +1,14 @@
 import { SETTLEMENTS } from './atlas.js';
 
 export const WORLD = Object.freeze({
-  width: 16000, height: 12000, tile: 120,
+  width: 24000, height: 18000, tile: 140,
   islands: [
-    { id:'azure', name:'Azure Reach', x:1900, y:1750, rx:1700, ry:1280, color:'#397f82', level:1, biome:'coast', accent:'#8be0d0' },
-    { id:'verdant', name:'Verdant Crown', x:6100, y:1500, rx:1850, ry:1370, color:'#397b58', level:8, biome:'forest', accent:'#b4e66d' },
-    { id:'ashen', name:'Ashen Caldera', x:10900, y:1700, rx:1750, ry:1320, color:'#95604c', level:18, biome:'volcanic', accent:'#ff9b55' },
-    { id:'frost', name:'Frostfall', x:2250, y:7600, rx:1700, ry:1320, color:'#7299aa', level:30, biome:'ice', accent:'#c9f4ff' },
-    { id:'celestial', name:'Celestial Steppe', x:7350, y:7100, rx:2050, ry:1500, color:'#8874a8', level:45, biome:'mystic', accent:'#e2c3ff' },
-    { id:'drowned', name:'Drowned Sanctum', x:12800, y:7700, rx:1750, ry:1400, color:'#397c83', level:60, biome:'ruins', accent:'#74e2d4' }
+    { id:'azure', name:'Azure Reach', x:2850, y:2625, rx:2465, ry:1856, color:'#397f82', level:1, biome:'coast', accent:'#8be0d0' },
+    { id:'verdant', name:'Verdant Crown', x:9150, y:2250, rx:2682, ry:1987, color:'#397b58', level:8, biome:'forest', accent:'#b4e66d' },
+    { id:'ashen', name:'Ashen Caldera', x:16350, y:2550, rx:2537, ry:1914, color:'#95604c', level:18, biome:'volcanic', accent:'#ff9b55' },
+    { id:'frost', name:'Frostfall', x:3375, y:11400, rx:2465, ry:1914, color:'#7299aa', level:30, biome:'ice', accent:'#c9f4ff' },
+    { id:'celestial', name:'Celestial Steppe', x:11025, y:10650, rx:2972, ry:2175, color:'#8874a8', level:45, biome:'mystic', accent:'#e2c3ff' },
+    { id:'drowned', name:'Drowned Sanctum', x:19200, y:11550, rx:2537, ry:2030, color:'#397c83', level:60, biome:'ruins', accent:'#74e2d4' }
   ],
   landmarks: SETTLEMENTS.filter(s => s.kind === 'capital').map(s => ({
     x:s.x,y:s.y,name:s.name,kind:s.kind
