@@ -5,7 +5,6 @@ import { newProfile, gainXp, xpToNext, buyCore, spendPoint, upgradeGear, gearCos
 import { WORLD, islandAt } from '../src/world.js';
 import { SETTLEMENTS } from '../src/atlas.js';
 import { createGame, update, attack, useSkill, hurtEnemy, startQuest, jump } from '../src/game.js';
-import { derived } from '../src/combat.js';
 import { NPCS, updateNpcs } from '../src/map.js';
 
 test('levelling grants stat points that can be spent', () => {
