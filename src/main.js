@@ -3,6 +3,7 @@ import { WORLD, REGIONS, islandAt, distance } from './world.js';
 import { CORES, FIGHTERS, STATS } from './data.js';
 import { newProfile, normalizeProfile, derived, xpToNext, spendPoint, buyCore, GEAR, gearCost, upgradeGear, equipmentScore } from './combat.js';
 import { SETTLEMENTS, REGION_ACTIVITIES } from './atlas.js';
+import { materialStacks, inventoryCount } from './loot.js';
 import { islandProgress, nearestSettlement } from './world.js';
 import { createGame, update, attack, dash, jump, useSkill, startQuest } from './game.js';
 import { drawMap, NPCS, updateNpcs } from './map.js';
@@ -145,6 +146,14 @@ function lorePanel(npc) {
   const island=WORLD.islands.find(i=>i.id===npc.island),place=SETTLEMENTS.find(s=>s.id===npc.settlement);
   openPanel(npc.name+' · Regional Chronicle','<div class="intel-card"><small>ARCHIVE ENTRY · '+island.name.toUpperCase()+'</small><b>'+(place?.name||island.name)+'</b><span>'+(place?.description||REGIONS[npc.island].title)+'</span></div><p>'+REGIONS[npc.island].title+' is shaped by the old Soul Core currents. The people here have adapted their homes, defenses and traditions to '+REGIONS[npc.island].weather.toLowerCase()+'.</p><p>Explore settlements, shrines and ruins to uncover the region’s history.</p>');
 }
+function inventoryPanel() {
+  const p=game.profile,stacks=materialStacks(p),total=inventoryCount(p);
+  let html='<div class="inventory-summary"><b>'+total+'</b><span>REGIONAL MATERIALS COLLECTED</span></div>';
+  html+='<div class="inventory-grid">'+stacks.map(item=>'<div class="material-card"><div class="material-icon" style="--material:'+item.color+'">'+item.icon+'</div><div><b>'+item.name+'</b><small>'+item.region+'</small></div><strong>'+item.count+'</strong></div>').join('')+'</div>';
+  html+='<p class="inventory-note">Defeat enemies and walk over glowing drops to collect regional materials. Elite enemies and guardians have better drop rates.</p>';
+  openPanel('Adventurer Inventory',html);
+}
+
 function journalPanel() {
   const p=game.profile;
   let html='<div class="journal-overview"><div><b>'+p.seen.length+'/6</b><small>REGIONS FOUND</small></div><div><b>'+p.bosses.length+'/6</b><small>GUARDIANS DEFEATED</small></div><div><b>'+p.level+'</b><small>ADVENTURER LEVEL</small></div></div><h3>Regional Atlas</h3>';
@@ -238,6 +247,7 @@ $('#coreBtn').onclick = () => corePanel(false);
 $('#mapBtn').onclick = mapPanel;
 $('#gearBtn').onclick = gearPanel;
 $('#journalBtn').onclick = journalPanel;
+$('#inventoryBtn').onclick = inventoryPanel;
 
 function frame(now) {
   const dt = Math.min(.04, (now - last) / 1000 || 0); last = now;
