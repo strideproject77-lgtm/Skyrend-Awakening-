@@ -4,6 +4,7 @@ import { CORES } from '../src/data.js';
 import { newProfile, gainXp, xpToNext, buyCore, spendPoint, upgradeGear, gearCost, derived, normalizeProfile } from '../src/combat.js';
 import { WORLD, islandAt } from '../src/world.js';
 import { SETTLEMENTS } from '../src/atlas.js';
+import { ATMOSPHERES, atmosphereFor } from '../src/atmosphere.js';
 import { createGame, update, attack, useSkill, hurtEnemy, startQuest, jump } from '../src/game.js';
 import { NPCS, updateNpcs } from '../src/map.js';
 
@@ -118,4 +119,15 @@ test('enemy population includes elite patrols and a guardian on every island', (
     assert.ok(enemies.some(e=>e.boss));
     assert.ok(enemies.some(e=>e.elite));
   }
+});
+
+test('every biome has a distinct atmosphere and weather profile', () => {
+  const biomes = new Set(WORLD.islands.map(i => i.biome));
+  assert.equal(biomes.size, 6);
+  for (const biome of biomes) {
+    const profile = atmosphereFor(biome);
+    assert.ok(profile.day && profile.night && profile.fog && profile.weather && profile.particle);
+    assert.ok(profile.fogFar > 100);
+  }
+  assert.equal(Object.keys(ATMOSPHERES).length, 6);
 });
