@@ -2,7 +2,7 @@
 import { WORLD, REGIONS, islandAt, clampWorld, distance } from './world.js';
 import { SETTLEMENTS } from './atlas.js';
 import { updateWorldEvents, recordEventDefeat } from './events.js';
-import { createLootDrops, addMaterial, MATERIALS } from './loot.js';
+import { createLootDrops, addMaterial, MATERIALS, CONSUMABLES, consumeConsumable } from './loot.js';
 import { CORES, FIGHTERS } from './data.js';
 import { derived, gainXp } from './combat.js';
 
@@ -185,6 +185,21 @@ function area(game, x, y, radius, damage, color, s) {
     if (s.pull && !e.boss && d > 1) { const m = Math.min(s.pull, d - 40); e.x += (x - e.x) / d * m; e.y += (y - e.y) / d * m; }
     hurtEnemy(game, e, damage, color);
   }
+}
+
+export function useConsumable(game,id) {
+  const item=CONSUMABLES[id],p=game.player,d=derived(game.profile);
+  if(!item)return false;
+  const needsHealth=item.effect==='health'||item.effect==='both';
+  const needsEssence=item.effect==='essence'||item.effect==='both';
+  if((!needsHealth||p.hp>=d.maxHp)&&(!needsEssence||p.essence>=d.maxEssence)){
+    game.notify('No recovery needed right now');return false;
+  }
+  if(!consumeConsumable(game.profile,id)){game.notify('No '+item.name+' available');return false;}
+  if(needsHealth)p.hp=Math.min(d.maxHp,p.hp+d.maxHp*item.amount);
+  if(needsEssence)p.essence=Math.min(d.maxEssence,p.essence+d.maxEssence*(item.effect==='both'?.25:item.amount));
+  game.notify('Used '+item.name);
+  game.changed();return true;
 }
 
 export function update(game, input, dt) {
