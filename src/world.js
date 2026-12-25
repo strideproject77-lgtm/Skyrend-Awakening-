@@ -1,31 +1,27 @@
+import { SETTLEMENTS } from './atlas.js';
+
 export const WORLD = Object.freeze({
-  width: 12000, height: 9000, tile: 120,
+  width: 16000, height: 12000, tile: 120,
   islands: [
-    { id:'azure', name:'Azure Reach', x:1500, y:1450, rx:1120, ry:820, color:'#397f82', level:1, biome:'coast' },
-    { id:'verdant', name:'Verdant Crown', x:4650, y:1650, rx:1280, ry:940, color:'#397b58', level:8, biome:'forest' },
-    { id:'ashen', name:'Ashen Caldera', x:8300, y:1700, rx:1250, ry:900, color:'#95604c', level:18, biome:'volcanic' },
-    { id:'frost', name:'Frostfall', x:2100, y:5150, rx:1120, ry:850, color:'#7299aa', level:30, biome:'ice' },
-    { id:'celestial', name:'Celestial Steppe', x:6100, y:5050, rx:1540, ry:1100, color:'#8874a8', level:45, biome:'mystic' },
-    { id:'drowned', name:'Drowned Sanctum', x:10100, y:5650, rx:1120, ry:920, color:'#397c83', level:60, biome:'ruins' }
+    { id:'azure', name:'Azure Reach', x:1900, y:1750, rx:1700, ry:1280, color:'#397f82', level:1, biome:'coast', accent:'#8be0d0' },
+    { id:'verdant', name:'Verdant Crown', x:6100, y:1500, rx:1850, ry:1370, color:'#397b58', level:8, biome:'forest', accent:'#b4e66d' },
+    { id:'ashen', name:'Ashen Caldera', x:10900, y:1700, rx:1750, ry:1320, color:'#95604c', level:18, biome:'volcanic', accent:'#ff9b55' },
+    { id:'frost', name:'Frostfall', x:2250, y:7600, rx:1700, ry:1320, color:'#7299aa', level:30, biome:'ice', accent:'#c9f4ff' },
+    { id:'celestial', name:'Celestial Steppe', x:7350, y:7100, rx:2050, ry:1500, color:'#8874a8', level:45, biome:'mystic', accent:'#e2c3ff' },
+    { id:'drowned', name:'Drowned Sanctum', x:12800, y:7700, rx:1750, ry:1400, color:'#397c83', level:60, biome:'ruins', accent:'#74e2d4' }
   ],
-  landmarks: [
-    {x:1180,y:1290,name:'Firstlight Village',kind:'village'},
-    {x:4900,y:1450,name:'Whispering Grove',kind:'shrine'},
-    {x:8380,y:1650,name:'Cinderheart Peak',kind:'dungeon'},
-    {x:2050,y:5200,name:'Glacier Watch',kind:'village'},
-    {x:6180,y:5000,name:'Skyreach Temple',kind:'shrine'},
-    {x:10100,y:5550,name:'Sunken Archive',kind:'dungeon'}
-  ]
+  landmarks: SETTLEMENTS.filter(s => s.kind === 'capital').map(s => ({
+    x:s.x,y:s.y,name:s.name,kind:s.kind
+  }))
 });
 
-// Enemies, quest and boss for each island.
 export const REGIONS = {
-  azure:     { foe:'Reef Bandit',   boss:'Captain Brine',  color:'#3f6fb5' },
-  verdant:   { foe:'Thorn Ronin',   boss:'Elder Kagero',   color:'#3c8d40' },
-  ashen:     { foe:'Cinder Oni',    boss:'Magma Shogun',   color:'#c1440e' },
-  frost:     { foe:'Frost Wraith',  boss:'Yuki Empress',   color:'#5fa8d3' },
-  celestial: { foe:'Star Acolyte',  boss:'Astral Monk',    color:'#7b4fc9' },
-  drowned:   { foe:'Abyss Knight',  boss:'Drowned King',   color:'#1f6f78' }
+  azure:     { foe:'Reef Bandit',   boss:'Captain Brine',  color:'#3f6fb5', title:'The Shattered Tide', weather:'Sea mist' },
+  verdant:   { foe:'Thorn Ronin',   boss:'Elder Kagero',   color:'#3c8d40', title:'The Old-Growth Wilds', weather:'Falling petals' },
+  ashen:     { foe:'Cinder Oni',    boss:'Magma Shogun',   color:'#c1440e', title:'The Ember Scar', weather:'Ashfall' },
+  frost:     { foe:'Frost Wraith',  boss:'Yuki Empress',   color:'#5fa8d3', title:'The Silent Expanse', weather:'Snow flurries' },
+  celestial: { foe:'Star Acolyte',  boss:'Astral Monk',    color:'#7b4fc9', title:'The Astral Frontier', weather:'Starlight' },
+  drowned:   { foe:'Abyss Knight',  boss:'Drowned King',   color:'#1f6f78', title:'The Sunken Crown', weather:'Drifting spores' }
 };
 
 export function islandAt(x,y) {
@@ -41,3 +37,19 @@ export function clampWorld(x,y) {
 }
 
 export function distance(a,b) { return Math.hypot(a.x-b.x,a.y-b.y); }
+export function islandProgress(profile, islandId) {
+  const island = WORLD.islands.find(i => i.id === islandId);
+  if (!island) return 0;
+  const discovered = profile.seen.includes(islandId);
+  const boss = profile.bosses.includes(islandId);
+  const quest = profile.quest?.island === islandId ? profile.quest.done / profile.quest.need : 0;
+  return Math.round((Number(discovered) * 25 + quest * 35 + Number(boss) * 40));
+}
+export function nearestSettlement(x,y) {
+  let best=null, bestDistance=Infinity;
+  for (const settlement of SETTLEMENTS) {
+    const d=Math.hypot(settlement.x-x,settlement.y-y);
+    if (d<bestDistance) { best=settlement; bestDistance=d; }
+  }
+  return best ? {...best,distance:bestDistance} : null;
+}
