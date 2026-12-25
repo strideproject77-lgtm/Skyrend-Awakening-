@@ -135,7 +135,7 @@ export function createScene(canvas, overlay) {
     player.model.position.set(px, p.height + bob, pz);
     player.model.rotation.y = Math.PI / 2 - p.facing;
     player.model.visible = !(p.invuln > .5 && Math.floor(t * 12) % 2);
-    animate(player.model, { t, moving: p.moving && !p.sailing, swing: p.swing, air: p.height > .1, dash: p.dashTime > 0, aura: p.dashTime > 0 ? CORES[game.profile.core].color : null });
+    animate(player.model, { t, moving: p.moving && !p.sailing, swing: p.swing, combo: p.combo, hurt: p.hurtAge < .18, air: p.height > .1, dash: p.dashTime > 0, aura: p.dashTime > 0 ? CORES[game.profile.core].color : null });
     rim.position.set(px, 3.2, pz);
     player.boat.visible = p.sailing;
     player.boat.position.set(px, -.55 + bob * .4, pz); player.boat.rotation.y = Math.PI / 2 - p.facing;
@@ -177,7 +177,7 @@ export function createScene(canvas, overlay) {
       view3d.model.position.set(e.x * S, 0, e.y * S);
       view3d.model.rotation.y = e.moving ? Math.PI / 2 - e.facing : Math.atan2(px - e.x * S, pz - e.y * S);
       view3d.warn.position.set(e.x * S, .1, e.y * S);
-      animate(view3d.model, { t: t + e.homeX, moving: e.moving, swing: e.windup > 0 ? 1 : 0, aura: e.flash > 0 ? '#ffffff' : e.slow > 0 ? '#8fe3ff' : e.boss ? REGIONS[e.island].color : null });
+      animate(view3d.model, { t: t + e.homeX, moving: e.moving, swing: e.windup > 0 ? 1 - e.windup / (e.boss ? .75 : .5) : 0, aura: e.flash > 0 ? '#ffffff' : e.slow > 0 ? '#8fe3ff' : e.boss ? REGIONS[e.island].color : null });
     }
     sync(game);
     renderer.render(scene, camera);
