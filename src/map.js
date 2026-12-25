@@ -1,5 +1,5 @@
 // Atlas-driven NPC population, regional patrols and world-map rendering.
-import { WORLD, islandAt } from './world.js';
+import { WORLD, islandAt, distance } from './world.js';
 import { SETTLEMENTS, buildSettlementNpcs } from './atlas.js';
 
 export const NPCS = buildSettlementNpcs();
@@ -64,4 +64,19 @@ export function drawMap(ctx, game, w, h, detailed) {
     ctx.save();ctx.translate(px,py);ctx.rotate(p.facing);
     ctx.fillStyle='#fff5bc';ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-5,-5);ctx.lineTo(-5,5);ctx.closePath();ctx.fill();ctx.restore();
   }
+}
+
+export function nearestNpc(player,range=125) {
+  let best=null,bestDistance=range;
+  for(const npc of NPCS){
+    const d=distance(player,npc);
+    if(d<bestDistance){best=npc;bestDistance=d;}
+  }
+  return best;
+}
+export function npcsAtSettlement(settlementId) {
+  return NPCS.filter(npc=>npc.settlement===settlementId);
+}
+export function settlementServiceSummary(settlementId) {
+  return npcsAtSettlement(settlementId).map(npc=>({id:npc.id,type:npc.type,name:npc.name,title:npc.title}));
 }
