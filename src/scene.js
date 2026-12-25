@@ -188,6 +188,11 @@ export function createScene(canvas, overlay) {
       let view3d = foes.get(e);
       if (!view3d) { if (!show) continue; view3d = foeView(e); foes.set(e, view3d); }
       view3d.model.visible = show; view3d.warn.visible = show && e.windup > 0;
+      if(e.windup>0){
+        const duration=e.boss?.75:.5,progress=1-e.windup/duration;
+        view3d.warn.material.opacity=.16+progress*.42;
+        view3d.warn.scale.setScalar(.88+progress*.2);
+      }
       if (!show) continue;
       view3d.model.position.set(e.x * S, 0, e.y * S);
       view3d.model.rotation.y = e.moving ? Math.PI / 2 - e.facing : Math.atan2(px - e.x * S, pz - e.y * S);
@@ -251,8 +256,8 @@ function buildWorld(scene) {
     const places=SETTLEMENTS.filter(p=>p.island===island.id);
     const clear=(px,pz)=>places.every(p=>Math.hypot(px-p.x*S,pz-p.y*S)>p.radius*S*.62);
     const spots=[];
-    for(let i=0;i<360;i++){
-      const a=i*2.399,r=Math.sqrt((i+.5)/360)*.91;
+    for(let i=0;i<640;i++){
+      const a=i*2.399,r=Math.sqrt((i+.5)/640)*.92;
       const tx=x+Math.cos(a)*rx*r,tz=z+Math.sin(a)*rz*r;
       if(clear(tx,tz)&&i%3!==0)spots.push([tx,tz,.68+(i%7)*.12]);
     }
@@ -265,7 +270,7 @@ function buildWorld(scene) {
       inst.computeBoundingSphere();scene.add(inst);return inst;
     });
     // Dense shoreline detail and biome-specific rock formations.
-    for(let i=0;i<54;i++){
+    for(let i=0;i<84;i++){
       const a=i*2.399,tx=x+Math.cos(a)*rx*.94,tz=z+Math.sin(a)*rz*.94,scale=.45+(i%5)*.22;
       mesh(rock,PEAK[island.biome],tx,scale*.28,tz,scale,scale*.7,scale);
     }
@@ -330,7 +335,7 @@ function buildWorld(scene) {
       }
     }
     // Ruined arches and crystal clusters act as biome landmarks.
-    for(let i=0;i<9;i++){
+    for(let i=0;i<16;i++){
       const a=i*2.399,tx=x+Math.cos(a)*rx*.52,tz=z+Math.sin(a)*rz*.52;
       if(island.biome==='mystic'||island.biome==='ruins'){
         const crystal=mesh(cone,island.accent,tx,1.7,tz,.48,3.4,.48);
