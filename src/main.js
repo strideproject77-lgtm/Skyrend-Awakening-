@@ -6,7 +6,7 @@ import { SETTLEMENTS, REGION_ACTIVITIES } from './atlas.js';
 import { materialStacks, inventoryCount, MATERIALS, CONSUMABLES, canCraft, craftConsumable, addMaterial } from './loot.js';
 import { islandProgress, nearestSettlement } from './world.js';
 import { createGame, update, attack, dash, jump, useSkill, startQuest, useConsumable } from './game.js';
-import { drawMap, NPCS, updateNpcs } from './map.js';
+import { drawMap, NPCS, updateNpcs, nearestNpc } from './map.js';
 import { createScene } from './scene.js';
 import './style.css';
 
@@ -104,7 +104,7 @@ function mapPanel() {
   });
 }
 
-const nearbyNpc = () => NPCS.map(n => ({ n, d: distance(game.player, n) })).filter(v => v.d < 125).sort((a,b) => a.d-b.d)[0]?.n || null;
+const nearbyNpc = () => nearestNpc(game.player,125);
 function interact() {
   const n=nearbyNpc(); if(!n)return;
   if(n.type==='quest')return questPanel(n);
