@@ -2,7 +2,7 @@
 import { WORLD, REGIONS, islandAt, distance } from './world.js';
 import { CORES, FIGHTERS, STATS } from './data.js';
 import { newProfile, normalizeProfile, derived, xpToNext, spendPoint, buyCore, GEAR, gearCost, upgradeGear, equipmentScore } from './combat.js';
-import { SETTLEMENTS, REGION_ACTIVITIES } from './atlas.js';
+import { SETTLEMENTS, REGION_ACTIVITIES, regionalDiscovery } from './atlas.js';
 import { materialStacks, inventoryCount, MATERIALS, CONSUMABLES, canCraft, craftConsumable, addMaterial } from './loot.js';
 import { islandProgress, nearestSettlement } from './world.js';
 import { createGame, update, attack, dash, jump, useSkill, startQuest, useConsumable } from './game.js';
@@ -169,7 +169,10 @@ function inventoryPanel() {
 function journalPanel() {
   const p=game.profile;
   let html='<div class="journal-overview"><div><b>'+p.seen.length+'/6</b><small>REGIONS FOUND</small></div><div><b>'+p.bosses.length+'/6</b><small>GUARDIANS DEFEATED</small></div><div><b>'+p.level+'</b><small>ADVENTURER LEVEL</small></div></div><h3>Regional Atlas</h3>';
-  html+=WORLD.islands.map(i=>'<div class="region-row"><div><b>'+(p.seen.includes(i.id)?i.name:'Undiscovered Region')+'</b><small>Recommended Lv '+i.level+' · '+(p.bosses.includes(i.id)?'Guardian defeated':p.seen.includes(i.id)?'Exploration underway':'Not discovered')+'</small></div><div class="region-progress"><i style="width:'+islandProgress(p,i.id)+'%"></i></div></div>').join('');
+  html+=WORLD.islands.map(i=>{
+    const places=regionalDiscovery(p,i.id);
+    return '<div class="region-row"><div><b>'+(p.seen.includes(i.id)?i.name:'Undiscovered Region')+'</b><small>Lv '+i.level+' · '+places.found+'/'+places.total+' settlements · '+(p.bosses.includes(i.id)?'Guardian defeated':p.seen.includes(i.id)?'Exploration underway':'Not discovered')+'</small></div><div class="region-progress"><i style="width:'+places.percent+'%"></i></div></div>';
+  }).join('');
   html+='<h3>Current Contract</h3><p>'+(p.quest?REGIONS[p.quest.island].foe+': '+p.quest.done+'/'+p.quest.need:'No active contract. Find a Quest Keeper or Scout.')+'</p><h3>Settlement Discoveries</h3><div class="poi-directory">';
   html+=SETTLEMENTS.map(place=>'<div class="poi-entry"><span>'+(p.discovered.includes(place.id)?'✦':'◇')+'</span><div><b>'+(p.discovered.includes(place.id)?place.name:'Unknown location')+'</b><small>'+place.kind.toUpperCase()+' · '+WORLD.islands.find(i=>i.id===place.island).name+'</small></div><strong>'+(p.discovered.includes(place.id)?'FOUND':'?')+'</strong></div>').join('');
   html+='</div><h3>Regional Completion</h3><p>'+(p.completedRegions.length? p.completedRegions.map(id=>WORLD.islands.find(i=>i.id===id).name).join(' · '):'Map every settlement in a region to earn a Core Fragment and a regional coin bonus.')+'</p>';
