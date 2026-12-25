@@ -29,7 +29,7 @@ export const AMBIENT_NPCS = buildAmbientPopulation();
 export function updateNpcs(dt, time) {
   for (const npc of NPCS) {
     const radius=npc.patrol||24;
-    const phase=time*(npc.type==='guard'||npc.type==='scout'?.23:.34)+npc.phase;
+    const phase=time*((npc.type==='guard'||npc.type==='scout') ? .23 : .34)+npc.phase;
     const nextX=npc.homeX+Math.cos(phase)*radius,nextY=npc.homeY+Math.sin(phase*.78)*radius*.62;
     npc.moving=Math.hypot(nextX-npc.x,nextY-npc.y)>.025;
     if(npc.moving)npc.facing=Math.atan2(nextY-npc.y,nextX-npc.x);
