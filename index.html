@@ -3,39 +3,54 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#140f26">
-  <meta name="description" content="Skyrend: Awakening — an anime action RPG with Soul Core powers, quests and bosses.">
+  <meta name="theme-color" content="#080f20">
+  <meta name="description" content="Skyrend: Awakening — an open-world anime action RPG with six regions, settlements, Soul Cores, quests and bosses.">
   <title>Skyrend: Awakening</title>
 </head>
 <body>
   <main id="app">
     <canvas id="world" aria-label="Skyrend 3D open world"></canvas>
     <canvas id="labels"></canvas>
+
     <section class="hud player">
-      <div class="line"><b id="name">Fighter</b><span id="level">Lv 1</span></div>
+      <div class="identity"><span class="crest">✦</span><div><b id="name">Fighter</b><small id="title">Awakened Wanderer</small></div><strong id="level">Lv 1</strong></div>
+      <div class="meter-label"><span>VITALITY</span><b id="hpText">110 / 110</b></div>
       <div class="meter"><i id="health"></i></div>
+      <div class="meter-label"><span>SOUL ESSENCE</span><b id="energyText">100 / 100</b></div>
       <div class="meter energy"><i id="energy"></i></div>
       <div class="meter xp"><i id="xp"></i></div>
-      <div class="line"><span id="coins">🪙 0</span></div>
+      <div class="player-footer"><span id="coins">◈ 0</span><span id="gearScore">GEAR 0</span></div>
     </section>
+
     <section class="hud map">
-      <canvas id="minimap" width="120" height="90"></canvas>
-      <span id="realmName">Azure Reach</span>
+      <div class="map-frame"><canvas id="minimap" width="180" height="132"></canvas><span class="map-north">N</span></div>
+      <b id="realmName">Azure Reach</b><small id="locationName">Firstlight Village</small>
     </section>
-    <div class="hud objective" id="objective"></div>
+    <div class="hud compass" id="compass"><span>N</span><i></i><span>E</span><i></i><span>S</span><i></i><span>W</span></div>
+    <div class="hud objective" id="objective"><small>ACTIVE OBJECTIVE</small><b>Find a Quest Keeper</b></div>
+    <div class="hud boss-hud" id="bossHud" hidden><div><b id="bossName">Regional Guardian</b><span id="bossLevel">Lv --</span></div><div class="boss-meter"><i id="bossHealth"></i></div></div>
+
     <nav class="hud menu">
-      <button id="statsBtn">Stats</button><button id="coreBtn">Cores</button><button id="mapBtn">Map</button>
+      <button id="statsBtn"><span>◈</span> Character</button>
+      <button id="coreBtn"><span>✦</span> Soul Cores</button>
+      <button id="gearBtn"><span>⚒</span> Equipment</button>
+      <button id="mapBtn"><span>⌖</span> World Map</button>
+      <button id="journalBtn"><span>▤</span> Journal</button>
     </nav>
     <button id="talk" class="hud talk" hidden></button>
-    <div id="stick" class="hud stick"><i></i></div>
+    <div class="hud stick"><i></i><span>MOVE</span></div>
     <div class="hud actions">
       <div id="skills" class="skills"></div>
       <div class="basic"><button id="dash">DASH</button><button id="jump">JUMP</button><button id="attack">ATTACK</button></div>
     </div>
-    <div class="hud version">3D v4</div>
+    <div class="hud version">SKYREND · AWAKENING</div>
     <div id="toast" class="hud toast"></div>
+
     <div id="panel" class="panel" hidden>
-      <div class="sheet"><header><h2 id="panelTitle"></h2><button id="closePanel" aria-label="Close">✕</button></header><div id="panelBody"></div></div>
+      <div class="sheet">
+        <header><div><small>SKYREND ARCHIVES</small><h2 id="panelTitle"></h2></div><button id="closePanel" aria-label="Close">✕</button></header>
+        <div id="panelBody"></div>
+      </div>
     </div>
   </main>
   <script type="module" src="/src/main.js"></script>
