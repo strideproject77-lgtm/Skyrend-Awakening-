@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { CORES } from '../src/data.js';
 import { newProfile, gainXp, xpToNext, buyCore, spendPoint } from '../src/combat.js';
 import { createGame, update, attack, useSkill, hurtEnemy, startQuest, jump } from '../src/game.js';
+import { derived } from '../src/combat.js';
+import { NPCS, updateNpcs } from '../src/map.js';
 
 test('levelling grants stat points that can be spent', () => {
   const p = newProfile();
@@ -59,4 +61,25 @@ test('jumping dodges an enemy strike and lands again', () => {
   assert.equal(game.player.hp, hp);
   for (let n = 0; n < 40; n++) update(game, { x: 0, y: 0 }, 1 / 30);
   assert.equal(game.player.height, 0);
+});
+
+
+test('player acceleration ramps movement instead of snapping to full speed', () => {
+  const profile = newProfile();
+  const game = createGame(profile);
+  const startX = game.player.x;
+  update(game, { x: 1, y: 0 }, 1 / 30);
+  assert.ok(game.player.x > startX);
+  assert.ok(game.player.vx > 0);
+  assert.ok(game.player.vx < derived(profile).speed);
+  update(game, { x: 0, y: 0 }, 1 / 30);
+  assert.ok(game.player.vx > 0, 'movement should ease out rather than stop instantly');
+});
+
+test('village NPCs patrol within a small radius of their home positions', () => {
+  const npc = NPCS[0];
+  const homeX = npc.homeX, homeY = npc.homeY;
+  updateNpcs(1 / 30, 4);
+  assert.ok(Math.hypot(npc.x - homeX, npc.y - homeY) <= 26);
+  assert.ok(Number.isFinite(npc.facing));
 });
