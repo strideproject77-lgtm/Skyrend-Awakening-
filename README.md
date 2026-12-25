@@ -50,7 +50,7 @@ npx cap add ios
 npx cap sync ios
 ```
 
-Open `ios/App/App.xcodeproj` in Xcode to configure signing and archive an installable IPA. The GitHub Actions macOS workflow also performs an unsigned iPhone-device compile as a build verification; an unsigned app is not directly installable. Codemagic's `skyrend-ios-ipa` workflow is configured for Ad Hoc signing and requires the matching Apple signing certificate and provisioning profile to be added to the Codemagic team.
+Open `ios/App/App.xcworkspace` in Xcode to configure signing and archive an installable IPA. The GitHub Actions macOS workflow also performs an unsigned iPhone-device compile as a build verification; an unsigned app is not directly installable. Codemagic's `skyrend-ios-ipa` workflow is configured for Ad Hoc signing and requires the matching Apple signing certificate and provisioning profile to be added to the Codemagic team.
 
 ## Targets
 
