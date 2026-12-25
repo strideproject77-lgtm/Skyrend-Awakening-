@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { WORLD, REGIONS, islandAt } from './world.js';
 import { CORES, FIGHTERS } from './data.js';
-import { NPCS } from './map.js';
+import { NPCS, AMBIENT_NPCS } from './map.js';
 import { SETTLEMENTS } from './atlas.js';
 import { createAtmosphere } from './atmosphere.js';
 import { toon, makeFighter, animate, makeBoat } from './models.js';
@@ -42,8 +42,8 @@ export function createScene(canvas, overlay) {
 
   const player = { model: null, fighter: null, boat: makeBoat() };
   scene.add(player.boat);
-  const npcs = NPCS.map(n=>({n,m:null}));
-  const roleColors = {dealer:['#57e389','#4a2c6d'],blacksmith:['#ff9b55','#633c35'],guide:['#8be0ff','#315a80'],scout:['#b4e66d','#315b3d'],merchant:['#f2c879','#76513d'],lore:['#d6a8ff','#51416e'],guard:['#d4d9e8','#46506b'],quest:['#e9ecef','#c9a227']};
+  const npcs = [...NPCS,...AMBIENT_NPCS].map(n=>({n,m:null}));
+  const roleColors = {ambient:['#e2c9a0','#596d84'],dealer:['#57e389','#4a2c6d'],blacksmith:['#ff9b55','#633c35'],guide:['#8be0ff','#315a80'],scout:['#b4e66d','#315b3d'],merchant:['#f2c879','#76513d'],lore:['#d6a8ff','#51416e'],guard:['#d4d9e8','#46506b'],quest:['#e9ecef','#c9a227']};
   const foes = new Map(), live = new Map(); // enemy -> view, effect/shot/strike -> mesh
 
   function resize(width, height) {
@@ -198,7 +198,7 @@ export function createScene(canvas, overlay) {
     renderer.render(scene, camera);
 
     label2d.clearRect(0, 0, view.width, view.height);
-    for (const { n } of npcs) if (near(n.x, n.y, 900)) label((n.type === 'quest' ? '❗ ' : n.type === 'dealer' ? '◆ ' : n.type === 'blacksmith' ? '⚒ ' : n.type === 'guide' ? '✦ ' : n.type === 'scout' ? '⌖ ' : n.type === 'merchant' ? '◈ ' : n.type === 'lore' ? '✧ ' : '◆ ') + n.name, n.x * S, 3.9, n.y * S, 12, n.type === 'quest' ? '#ffe8a3' : '#d8f0ff');
+    for (const { n } of npcs) if (!n.ambient && near(n.x, n.y, 900)) label((n.type === 'quest' ? '❗ ' : n.type === 'dealer' ? '◆ ' : n.type === 'blacksmith' ? '⚒ ' : n.type === 'guide' ? '✦ ' : n.type === 'scout' ? '⌖ ' : n.type === 'merchant' ? '◈ ' : n.type === 'lore' ? '✧ ' : '◆ ') + n.name, n.x * S, 3.9, n.y * S, 12, n.type === 'quest' ? '#ffe8a3' : '#d8f0ff');
     for (const l of WORLD.landmarks) if (near(l.x, l.y, 1400)) label(l.name, l.x * S, 7.5, (l.y - 110) * S, 14, '#ffe8a3');
     for (const e of game.enemies) {
       if (!e.alive || !near(e.x, e.y, e.boss ? 1200 : 700)) continue;
@@ -272,6 +272,20 @@ function buildWorld(scene) {
     for(const [dx,dz,h] of [[-.62,-.7,13],[-.34,-.88,19],[-.04,-.93,11],[.42,.86,9]]){
       mesh(cone,PEAK[island.biome],x+rx*dx,h/2,z+rz*dz,h*.42,h,h*.42);
       mesh(cone,island.biome==='volcanic'?'#ff7a45':'#ffffff',x+rx*dx,h*.875,z+rz*dz,h*.11,h*.26,h*.11);
+    }
+    // Natural walking trails connect the capital to every outpost, shrine and village.
+    const capital=places.find(place=>place.kind==='capital');
+    if(capital){
+      for(const place of places){
+        if(place===capital)continue;
+        const start=new THREE.Vector3(capital.x*S,.035,capital.y*S);
+        const end=new THREE.Vector3(place.x*S,.035,place.y*S);
+        const dx=end.x-start.x,dz=end.z-start.z;
+        const bend=new THREE.Vector3((start.x+end.x)/2+dz*.055,.035,(start.z+end.z)/2-dx*.055);
+        const curve=new THREE.QuadraticBezierCurve3(start,bend,end);
+        const road=new THREE.Mesh(new THREE.TubeGeometry(curve,36,.24,6,false),toon(island.biome==='ice'?'#b8c9c9':island.biome==='volcanic'?'#65534b':'#b99a6b'));
+        road.position.y=-.02;scene.add(road);
+      }
     }
     // Each island gets a distinct settlement network instead of one village landmark.
     for(const [pi,place] of places.entries()){
