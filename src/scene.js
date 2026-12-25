@@ -11,14 +11,19 @@ const GRASS = { coast: '#6fcf5f', forest: '#3f9e4d', volcanic: '#8a5a4a', ice: '
 const PEAK = { coast: '#8d99ae', forest: '#52796f', volcanic: '#6b2d25', ice: '#cfefff', mystic: '#7b5ea7', ruins: '#5c7a75' };
 
 export function createScene(canvas, overlay) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.75));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#8fd3ff');
   scene.fog = new THREE.Fog('#8fd3ff', 60, 200);
   const camera = new THREE.PerspectiveCamera(60, 1, .5, 500);
-  scene.add(new THREE.HemisphereLight('#ffffff', '#5a6b8c', 1.7));
-  const sun = new THREE.DirectionalLight('#fff2d6', 1.6); sun.position.set(40, 80, 30); scene.add(sun);
+  scene.add(new THREE.HemisphereLight('#f3f7ff', '#45516f', 1.9));
+  const sun = new THREE.DirectionalLight('#fff0d1', 2.15); sun.position.set(40, 80, 30); scene.add(sun);
+  const fill = new THREE.DirectionalLight('#9bc9ff', .48); fill.position.set(-35, 24, -28); scene.add(fill);
+  const rim = new THREE.PointLight('#b99cff', .7, 48); scene.add(rim);
   const label2d = overlay.getContext('2d');
   const view = { width: 1, height: 1, yaw: Math.PI, pitch: .2, dist: 9 };
 
@@ -127,7 +132,8 @@ export function createScene(canvas, overlay) {
     player.model.position.set(px, p.height + bob, pz);
     player.model.rotation.y = Math.PI / 2 - p.facing;
     player.model.visible = !(p.invuln > .5 && Math.floor(t * 12) % 2);
-    animate(player.model, { t, moving: p.moving && !p.sailing, swing: p.swing, air: p.height > .1, aura: p.swing > 0 || p.dashTime > 0 ? CORES[game.profile.core].color : null });
+    animate(player.model, { t, moving: p.moving && !p.sailing, swing: p.swing, air: p.height > .1, dash: p.dashTime > 0, aura: p.dashTime > 0 ? CORES[game.profile.core].color : null });
+    rim.position.set(px, 3.2, pz);
     player.boat.visible = p.sailing;
     player.boat.position.set(px, -.55 + bob * .4, pz); player.boat.rotation.y = Math.PI / 2 - p.facing;
 
@@ -153,7 +159,11 @@ export function createScene(canvas, overlay) {
     const near = (x, y, r = 2400) => Math.abs(x - p.x) < r && Math.abs(y - p.y) < r;
     for (const { n, m } of npcs) {
       m.visible = near(n.x, n.y);
-      if (m.visible) { m.rotation.y = Math.atan2(px - m.position.x, pz - m.position.z); animate(m, { t }); }
+      if (m.visible) {
+        m.position.set(n.x * S, Math.sin(t * 2.1 + n.phase) * .035, n.y * S);
+        m.rotation.y = n.facing || Math.atan2(px - m.position.x, pz - m.position.z);
+        animate(m, { t: t + n.phase, moving: n.moving });
+      }
     }
     for (const e of game.enemies) {
       const show = e.alive && near(e.x, e.y);
