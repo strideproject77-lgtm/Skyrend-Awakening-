@@ -241,6 +241,12 @@ function frame(now) {
       const sin = Math.sin(scene.view.yaw), cos = Math.cos(scene.view.yaw);
       update(game, { x: -cos * x - sin * y, y: sin * x - cos * y }, dt);
       updateNpcs(dt, game.time);
+      const discovered=nearestSettlement(game.player.x,game.player.y);
+      if(discovered&&discovered.distance<72&&!game.profile.discovered.includes(discovered.id)){
+        game.profile.discovered.push(discovered.id);
+        notify('Discovered '+discovered.name);
+        game.changed();
+      }
       if (keys.has('q')) scene.view.yaw += dt * 2.2;
       if (keys.has('r')) scene.view.yaw -= dt * 2.2;
       if ((saveClock += dt) > 5) { saveClock = 0; save(); }
