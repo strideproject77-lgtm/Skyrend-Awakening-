@@ -103,6 +103,8 @@ test('legacy saves receive default gear without losing progression', () => {
   assert.equal(p.level,12);
   assert.equal(p.coins,420);
   assert.deepEqual(p.gear,{weapon:0,armor:0,charm:0});
+  assert.deepEqual(p.completedRegions,[]);
+  assert.deepEqual(p.inventory,{materials:{},consumables:{},relics:0});
 });
 test('world atlas contains multiple settlements across all six islands', () => {
   assert.equal(WORLD.islands.length,6);
