@@ -6,6 +6,7 @@ import { WORLD, islandAt } from '../src/world.js';
 import { SETTLEMENTS } from '../src/atlas.js';
 import { ATMOSPHERES, atmosphereFor } from '../src/atmosphere.js';
 import { startWorldEvent } from '../src/events.js';
+import { MATERIALS, createLootDrops, addMaterial, inventoryCount, normalizeInventory } from '../src/loot.js';
 import { createGame, update, attack, useSkill, hurtEnemy, startQuest, jump } from '../src/game.js';
 import { NPCS, updateNpcs } from '../src/map.js';
 
@@ -144,4 +145,19 @@ test('regional world events track elite defeats and grant completion rewards', (
   assert.equal(game.worldEvent.status,'complete');
   assert.equal(game.worldEvent.defeated,5);
   assert.ok(game.profile.coins>coins+event.reward);
+});
+
+test('regional enemies drop materials and inventory stacks persist', () => {
+  const normal=createLootDrops({island:'azure',elite:false,boss:false},()=>.1);
+  assert.equal(normal[0].material,'tideglass');
+  const boss=createLootDrops({island:'ashen',elite:true,boss:true},()=>.99);
+  assert.equal(boss.length,2);
+  assert.equal(boss[0].material,'emberstone');
+  assert.equal(boss[1].material,'corefragment');
+  const profile=newProfile();
+  assert.ok(addMaterial(profile,'tideglass',2));
+  assert.ok(addMaterial(profile,'tideglass',3));
+  assert.equal(inventoryCount(profile),5);
+  assert.equal(normalizeInventory(profile.inventory).materials.tideglass,5);
+  assert.equal(Object.keys(MATERIALS).length,7);
 });
