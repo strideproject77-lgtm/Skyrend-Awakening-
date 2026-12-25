@@ -34,7 +34,7 @@ function makeEnemy(island, name, x, y, level, boss, elite = false) {
   const hp = Math.round((48 + level * 11) * (boss ? 7 : elite ? 2.25 : 1));
   return { island: island.id, name, boss, elite, level, x, y, homeX: x, homeY: y, hp, maxHp: hp,
     damage: (5 + level * .9) * (boss ? 1.7 : elite ? 1.35 : 1), alive: true, respawn: 0, windup: 0, cooldown: rand(.5, 1.5),
-    slow: 0, flash: 0, facing: 0, moving: false };
+    slow: 0, flash: 0, facing: 0, moving: false, patrolPhase: rand(0,Math.PI*2), patrolRadius: elite ? 110 : 72 };
 }
 
 export function createGame(profile, hooks = {}) {
@@ -263,9 +263,9 @@ function updateEnemy(game, e, dt) {
   }
   const chase = !p.sailing && d < (e.boss ? 480 : 340) && leash < 600;
   if (chase && d < reach) { if (e.cooldown <= 0) e.windup = e.boss ? .75 : .5; return; }
-  const tx = chase ? p.x : e.homeX, ty = chase ? p.y : e.homeY, td = Math.hypot(tx - e.x, ty - e.y);
+  const tx = chase ? p.x : e.homeX + Math.cos(game.time * .32 + e.patrolPhase) * e.patrolRadius, ty = chase ? p.y : e.homeY + Math.sin(game.time * .25 + e.patrolPhase) * e.patrolRadius * .62, td = Math.hypot(tx - e.x, ty - e.y);
   if (td < 8) { if (!chase) e.hp = e.maxHp; return; }
-  const speed = (e.boss ? 150 : 130) * (e.slow > 0 ? .4 : 1);
+  const speed = (chase ? (e.boss ? 150 : e.elite ? 142 : 130) : 38) * (e.slow > 0 ? .4 : 1);
   e.facing = Math.atan2(ty - e.y, tx - e.x); e.moving = true;
   e.x += (tx - e.x) / td * speed * dt; e.y += (ty - e.y) / td * speed * dt;
 }
