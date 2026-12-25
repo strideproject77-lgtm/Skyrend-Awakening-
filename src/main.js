@@ -168,7 +168,15 @@ function hud() {
   $('#xp').style.width = pr.xp / xpToNext(pr.level) * 100 + '%';
   $('#realmName').textContent = island?.name || 'Open Sea'; const place=nearestSettlement(p.x,p.y); $('#locationName').textContent=place&&place.distance<650?place.name:(island?REGIONS[island.id].title:'Ocean Crossing');
   const q = pr.quest;
-  $('#objective').innerHTML=q?'<small>ACTIVE CONTRACT · '+q.island.toUpperCase()+'</small><b>Defeat '+REGIONS[q.island].foe+' · '+q.done+'/'+q.need+'</b>':'<small>WORLD OBJECTIVE</small><b>Explore settlements and find a Quest Keeper</b>';
+  const event=game.worldEvent;
+  $('#objective').innerHTML=event?.status==='active'?'<small>WORLD EVENT · '+event.island.toUpperCase()+'</small><b>'+event.name+' · '+event.defeated+'/'+event.target+'</b>':q?'<small>ACTIVE CONTRACT · '+q.island.toUpperCase()+'</small><b>Defeat '+REGIONS[q.island].foe+' · '+q.done+'/'+q.need+'</b>':'<small>WORLD OBJECTIVE</small><b>Explore settlements and find a Quest Keeper</b>';
+  $('#eventHud').hidden=!(event&&event.status==='active');
+  if(event&&event.status==='active'){
+    $('#eventName').textContent=event.name;
+    $('#eventObjective').textContent=event.goal+' · '+event.defeated+'/'+event.target;
+    $('#eventProgress').style.width=(event.defeated/event.target*100)+'%';
+    $('#eventTimer').textContent=Math.ceil(event.remaining)+'s remaining';
+  }
   $('#statsBtn').classList.toggle('alert', pr.points > 0);
   document.querySelectorAll('[data-skill]').forEach(b => {
     const i = Number(b.dataset.skill), s = core.skills[i], locked = pr.level < s.level, cd = p.cooldowns[i];
