@@ -5,6 +5,7 @@ import { newProfile, gainXp, xpToNext, buyCore, spendPoint, upgradeGear, gearCos
 import { WORLD, islandAt } from '../src/world.js';
 import { SETTLEMENTS } from '../src/atlas.js';
 import { ATMOSPHERES, atmosphereFor } from '../src/atmosphere.js';
+import { startWorldEvent } from '../src/events.js';
 import { createGame, update, attack, useSkill, hurtEnemy, startQuest, jump } from '../src/game.js';
 import { NPCS, updateNpcs } from '../src/map.js';
 
@@ -130,4 +131,17 @@ test('every biome has a distinct atmosphere and weather profile', () => {
     assert.ok(profile.fogFar > 100);
   }
   assert.equal(Object.keys(ATMOSPHERES).length, 6);
+});
+
+test('regional world events track elite defeats and grant completion rewards', () => {
+  const game=createGame(newProfile());
+  const event=startWorldEvent(game,'azure',game.player);
+  assert.equal(event.target,5);
+  const coins=game.profile.coins;
+  const enemies=game.enemies.filter(e=>e.eventId===event.id);
+  assert.equal(enemies.length,5);
+  enemies.forEach(e=>hurtEnemy(game,e,1e6));
+  assert.equal(game.worldEvent.status,'complete');
+  assert.equal(game.worldEvent.defeated,5);
+  assert.ok(game.profile.coins>coins+event.reward);
 });
