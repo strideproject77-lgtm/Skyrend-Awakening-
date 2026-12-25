@@ -254,7 +254,12 @@ export function update(game, input, dt) {
 
   for (const item of game.loot) {
     item.life -= dt;
-    if (!item.collected && distance(p,item) < 58) {
+    const lootDistance=distance(p,item);
+    if(!item.collected&&lootDistance<165&&lootDistance>58){
+      const pull=Math.min(1,dt*(7+(165-lootDistance)*.035));
+      item.x+=(p.x-item.x)*pull;item.y+=(p.y-item.y)*pull;
+    }
+    if (!item.collected && lootDistance < 58) {
       addMaterial(profile,item.material,item.quantity);
       item.collected = true;
       game.notify('+' + item.quantity + ' ' + MATERIALS[item.material].name);
