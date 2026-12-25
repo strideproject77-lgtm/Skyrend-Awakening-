@@ -3,7 +3,7 @@ import { WORLD, REGIONS, islandAt, distance } from './world.js';
 import { CORES, FIGHTERS, STATS } from './data.js';
 import { newProfile, normalizeProfile, derived, xpToNext, spendPoint, buyCore, GEAR, gearCost, upgradeGear, equipmentScore } from './combat.js';
 import { SETTLEMENTS, REGION_ACTIVITIES } from './atlas.js';
-import { materialStacks, inventoryCount, MATERIALS, CONSUMABLES, canCraft, craftConsumable } from './loot.js';
+import { materialStacks, inventoryCount, MATERIALS, CONSUMABLES, canCraft, craftConsumable, addMaterial } from './loot.js';
 import { islandProgress, nearestSettlement } from './world.js';
 import { createGame, update, attack, dash, jump, useSkill, startQuest, useConsumable } from './game.js';
 import { drawMap, NPCS, updateNpcs } from './map.js';
@@ -269,9 +269,18 @@ function frame(now) {
       updateNpcs(dt, game.time);
       const discovered=nearestSettlement(game.player.x,game.player.y);
       if(discovered&&discovered.distance<72&&!game.profile.discovered.includes(discovered.id)){
-        game.profile.discovered.push(discovered.id);
-        notify('Discovered '+discovered.name);
-        game.changed();
+        const profile=game.profile,region=WORLD.islands.find(i=>i.id===discovered.island);
+        const reward=35+(region?.level||0)*3;
+        profile.discovered.push(discovered.id);profile.coins+=reward;
+        const regionalPlaces=SETTLEMENTS.filter(place=>place.island===discovered.island);
+        let message='Discovered '+discovered.name+' · +'+reward+' coins';
+        if(regionalPlaces.every(place=>profile.discovered.includes(place.id))&&!profile.completedRegions.includes(discovered.island)){
+          profile.completedRegions.push(discovered.island);
+          const bonus=250+(region?.level||0)*20;profile.coins+=bonus;
+          addMaterial(profile,'corefragment',1);
+          message='REGION MAPPED: '+region.name+' · +'+(reward+bonus)+' coins · Core Fragment';
+        }
+        notify(message);game.changed();
       }
       if (keys.has('q')) scene.view.yaw += dt * 2.2;
       if (keys.has('r')) scene.view.yaw -= dt * 2.2;
