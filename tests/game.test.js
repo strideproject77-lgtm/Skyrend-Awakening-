@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CORES } from '../src/data.js';
 import { newProfile, gainXp, xpToNext, buyCore, spendPoint, upgradeGear, gearCost, derived, normalizeProfile } from '../src/combat.js';
 import { WORLD, islandAt } from '../src/world.js';
-import { SETTLEMENTS } from '../src/atlas.js';
+import { SETTLEMENTS, regionalDiscovery } from '../src/atlas.js';
 import { ATMOSPHERES, atmosphereFor } from '../src/atmosphere.js';
 import { startWorldEvent } from '../src/events.js';
 import { MATERIALS, createLootDrops, addMaterial, inventoryCount, normalizeInventory, craftConsumable } from '../src/loot.js';
@@ -184,4 +184,17 @@ test('nearest NPC lookup prioritizes the quest keeper at the starting settlement
   assert.equal(npc.type,'quest');
   assert.ok(npcsAtSettlement('firstlight').length>=4);
   assert.ok(settlementServiceSummary('firstlight').some(service=>service.type==='blacksmith'));
+});
+
+test('regional discovery reports accurate settlement completion percentage', () => {
+  const profile=newProfile();
+  const places=SETTLEMENTS.filter(place=>place.island==='azure');
+  assert.equal(regionalDiscovery(profile,'azure').percent,0);
+  profile.discovered=places.map(place=>place.id).slice(0,2);
+  const partial=regionalDiscovery(profile,'azure');
+  assert.equal(partial.found,2);
+  assert.equal(partial.complete,false);
+  profile.discovered=places.map(place=>place.id);
+  assert.equal(regionalDiscovery(profile,'azure').percent,100);
+  assert.equal(regionalDiscovery(profile,'azure').complete,true);
 });
