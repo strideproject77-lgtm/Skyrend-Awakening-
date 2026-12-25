@@ -28,6 +28,15 @@
     </section>
     <div class="hud compass" id="compass"><span>N</span><i></i><span>E</span><i></i><span>S</span><i></i><span>W</span></div>
     <div class="hud objective" id="objective"><small>ACTIVE OBJECTIVE</small><b>Find a Quest Keeper</b></div>
+    <div class="hud region-hud" id="regionHud" hidden>
+      <div><small id="regionLevel">REGION · LEVEL --</small><b id="regionLabel">Azure Reach</b></div>
+      <div class="region-track"><i id="regionProgress"></i></div>
+      <span id="regionProgressText">0 / 4 settlements discovered</span>
+    </div>
+    <div class="hud event-hud" id="eventHud" hidden>
+      <small>WORLD EVENT</small><b id="eventName"></b><span id="eventObjective"></span>
+      <div class="meter"><i id="eventProgress"></i></div><span id="eventTimer"></span>
+    </div>
     <div class="hud boss-hud" id="bossHud" hidden><div><b id="bossName">Regional Guardian</b><span id="bossLevel">Lv --</span></div><div class="boss-meter"><i id="bossHealth"></i></div></div>
 
     <nav class="hud menu">
