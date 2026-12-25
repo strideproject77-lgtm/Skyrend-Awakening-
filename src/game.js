@@ -33,7 +33,7 @@ export function createGame(profile, hooks = {}) {
   const home = WORLD.landmarks[0];
   const game = {
     profile, time: 0,
-    player: { x: home.x, y: home.y + 90, facing: 0, moving: false, sailing: false, hp: 0, essence: 0,
+    player: { x: home.x, y: home.y + 90, vx: 0, vy: 0, facing: 0, moving: false, sailing: false, hp: 0, essence: 0,
       height: 0, rise: 0, swing: 0, attackWait: 0, dashWait: 0, dashTime: 0, invuln: 0, hurtAge: 9, cooldowns: [0, 0, 0], combo: 0, comboTime: 0 },
     enemies: spawnEnemies(), shots: [], effects: [], texts: [], strikes: [],
     notify: hooks.notify || (() => {}), changed: hooks.changed || (() => {})
@@ -192,9 +192,15 @@ export function update(game, input, dt) {
   if (p.moving) p.facing = Math.atan2(input.y, input.x);
   p.sailing = !islandAt(p.x, p.y);
   const speed = p.sailing ? 560 : d.speed;
-  let vx = input.x * m * speed, vy = input.y * m * speed;
-  if (p.dashTime > 0) { vx = Math.cos(p.facing) * 1100; vy = Math.sin(p.facing) * 1100; }
-  Object.assign(p, clampWorld(p.x + vx * dt, p.y + vy * dt));
+  const targetVX = p.dashTime > 0 ? Math.cos(p.facing) * 1100 : input.x * m * speed;
+  const targetVY = p.dashTime > 0 ? Math.sin(p.facing) * 1100 : input.y * m * speed;
+  const response = p.dashTime > 0 ? 22 : p.moving ? 10 : 13;
+  const blend = Math.min(1, dt * response);
+  p.vx += (targetVX - p.vx) * blend;
+  p.vy += (targetVY - p.vy) * blend;
+  const next = clampWorld(p.x + p.vx * dt, p.y + p.vy * dt);
+  p.x = next.x; p.y = next.y;
+  if (!p.moving && Math.hypot(p.vx, p.vy) < 2) p.vx = p.vy = 0;
 
   p.essence = Math.min(d.maxEssence, p.essence + d.regen * dt);
   if (p.hurtAge > 5) p.hp = Math.min(d.maxHp, p.hp + d.maxHp * .06 * dt);
