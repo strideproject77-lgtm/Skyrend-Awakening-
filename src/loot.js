@@ -20,7 +20,7 @@ export function normalizeInventory(value){
 export function materialForRegion(islandId){return REGION_MATERIAL[islandId]||'tideglass';}
 export function createLootDrops(enemy,random=Math.random){
   const drops=[];
-  const chance=enemy.boss?1:enemy.elite?.92:.28;
+  const chance=enemy.boss?1:enemy.elite ? 0.92 : 0.28;
   if(random()>chance)return drops;
   const material=materialForRegion(enemy.island);
   const quantity=enemy.boss?4:enemy.elite?2:1;
