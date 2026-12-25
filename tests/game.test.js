@@ -8,7 +8,7 @@ import { ATMOSPHERES, atmosphereFor } from '../src/atmosphere.js';
 import { startWorldEvent } from '../src/events.js';
 import { MATERIALS, createLootDrops, addMaterial, inventoryCount, normalizeInventory, craftConsumable } from '../src/loot.js';
 import { createGame, update, attack, useSkill, hurtEnemy, startQuest, jump, useConsumable } from '../src/game.js';
-import { NPCS, updateNpcs, nearestNpc, npcsAtSettlement, settlementServiceSummary } from '../src/map.js';
+import { NPCS, AMBIENT_NPCS, updateNpcs, nearestNpc, npcsAtSettlement, settlementServiceSummary } from '../src/map.js';
 
 test('levelling grants stat points that can be spent', () => {
   const p = newProfile();
@@ -197,4 +197,19 @@ test('regional discovery reports accurate settlement completion percentage', () 
   profile.discovered=places.map(place=>place.id);
   assert.equal(regionalDiscovery(profile,'azure').percent,100);
   assert.equal(regionalDiscovery(profile,'azure').complete,true);
+});
+
+test('expanded world provides larger islands and settlements stay on their landmasses', () => {
+  assert.equal(WORLD.width,24000);
+  assert.equal(WORLD.height,18000);
+  for(const place of SETTLEMENTS)assert.equal(islandAt(place.x,place.y)?.id,place.island,place.id+' must remain on its island');
+  for(const island of WORLD.islands)assert.ok(island.rx>=2400&&island.ry>=1800);
+});
+
+test('regional traveller population moves between settlements instead of clustering at capitals', () => {
+  assert.ok(AMBIENT_NPCS.length>=30);
+  const traveller=AMBIENT_NPCS[0],before={x:traveller.x,y:traveller.y};
+  updateNpcs(1/30,90);
+  assert.ok(Math.hypot(traveller.x-before.x,traveller.y-before.y)>0.01);
+  assert.ok(WORLD.islands.some(island=>AMBIENT_NPCS.some(npc=>npc.island===island.id)));
 });
