@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ENGINE, ackermannSteering, clamp, engineTorque, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from '../src/vehicle-math.js';
+import { ENGINE, ackermannSteering, clamp, engineTorque, longitudinalSpeed, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from '../src/vehicle-math.js';
 import aetherion from '../content/vehicles/aetherion-v12-rs.js';
 
 test('clamp constrains values to the supplied interval', () => {
@@ -51,4 +51,11 @@ test('Ackermann steering gives the inner front wheel a greater angle', () => {
   assert.ok(right.right > right.left);
   assert.ok(Math.abs(left.left) > Math.abs(left.right));
   assert.ok(right.left > 0 && right.right > 0);
+});
+
+
+test('signed longitudinal speed ignores lateral velocity and preserves reverse direction', () => {
+  assert.equal(longitudinalSpeed({ x: 0, y: 0, z: -12 }, { x: 0, y: 0, z: -1 }), 12);
+  assert.equal(longitudinalSpeed({ x: 7, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }), 0);
+  assert.equal(longitudinalSpeed({ x: 0, y: 0, z: 8 }, { x: 0, y: 0, z: -1 }), -8);
 });

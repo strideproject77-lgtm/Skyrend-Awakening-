@@ -1,6 +1,6 @@
 import * as CANNON from 'cannon-es';
 import * as THREE from 'three';
-import { clamp, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from './vehicle-math.js';
+import { clamp, longitudinalSpeed, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from './vehicle-math.js';
 
 const V = (x, y, z) => new CANNON.Vec3(x, y, z);
 
@@ -14,6 +14,7 @@ export class PlayerVehicle {
     this.gear = 1;
     this.rpm = spec.powertrain.idleRpm;
     this.speedKmh = 0;
+    this.signedForwardMs = 0;
     this.steerInput = 0;
     this.shiftLatch = false;
     this.shiftCut = 0;
@@ -203,8 +204,9 @@ export class PlayerVehicle {
     const p = this.spec.physics;
     const engine = this.spec.powertrain;
     const forward = this.body.quaternion.vmult(V(0, 0, -1));
-    const longitudinalSpeed = this.body.velocity.dot(forward);
-    this.speedKmh = this.body.velocity.length() * 3.6;
+    const longitudinalSpeed = longitudinalSpeedOf(this.body.velocity, forward);
+    this.signedForwardMs = longitudinalSpeed;
+    this.speedKmh = Math.abs(longitudinalSpeed) * 3.6;
 
     if (input.shiftUp && !this.shiftLatch && this.gear < engine.gearRatios.length) {
       this.gear = shiftGear(this.gear, 1, engine.gearRatios.length);
@@ -257,7 +259,12 @@ export class PlayerVehicle {
 
     this.engineLoad = input.throttle;
     this.body.wakeUp();
-    this.vehicle.updateVehicle(dt);
+  }
+
+  // Render synchronization runs after world.step(), so visuals use the final
+  // integrated chassis pose rather than the pre-step RaycastVehicle transform.
+  syncVisuals() {
+    const p = this.spec.physics;
     this.mesh.position.set(this.body.position.x, this.body.position.y - p.visualRideHeightOffset, this.body.position.z);
     this.mesh.quaternion.set(this.body.quaternion.x, this.body.quaternion.y, this.body.quaternion.z, this.body.quaternion.w);
     this.vehicle.wheelInfos.forEach((wheel, index) => {

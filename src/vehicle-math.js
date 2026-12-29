@@ -48,3 +48,9 @@ export function engineTorque(rpm, throttle, gear, clutch = 1) {
   const ratio = ENGINE.gearRatios[clamp(gear - 1, 0, ENGINE.gearRatios.length - 1)];
   return torqueAtRpm(rpm, ENGINE.torqueCurve) * clamp(throttle, 0, 1) * ratio * ENGINE.finalDrive * clamp(clutch, 0, 1);
 }
+
+
+// Signed speed along the vehicle's forward axis; lateral velocity is excluded.
+export function longitudinalSpeed(velocity, forward) {
+  return velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z;
+}

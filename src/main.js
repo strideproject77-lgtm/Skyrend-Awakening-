@@ -77,6 +77,7 @@ function frame() {
     physics.step(fixedStep);
     accumulator -= fixedStep;
   }
+  car.syncVisuals();
   updateCamera(dt);
   speedEl.textContent = String(Math.round(car.speedKmh)).padStart(3, '0');
   rpmEl.textContent = String(Math.round(car.rpm)).padStart(4, '0');
