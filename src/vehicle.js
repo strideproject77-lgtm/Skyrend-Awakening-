@@ -98,7 +98,7 @@ export class PlayerVehicle {
   createVisual(scene) {
     const v = this.spec.visual;
     const car = new THREE.Group();
-    const paint = this.material(v.bodyColor, 0.78, 0.2, { clearcoat: 1, clearcoatRoughness: 0.12, metalness: 0.82 });
+    const paint = new THREE.MeshPhysicalMaterial({ color: v.bodyColor, metalness: 0.82, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.12 });
     const carbon = this.material(v.carbonColor, 0.48, 0.34);
     const glass = this.material(v.glassColor, 0.62, 0.12, { transparent: true, opacity: 0.91 });
     const dark = this.material(0x090c10, 0.25, 0.58);
