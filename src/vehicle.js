@@ -20,6 +20,7 @@ export class PlayerVehicle {
     this.engineLoad = 0;
     this.isReverse = false;
     this.tractionControl = true;
+    this.absEnabled = true;
 
     const p = spec.physics;
     const chassis = new CANNON.Body({
@@ -219,8 +220,8 @@ export class PlayerVehicle {
     const steer = steeringForSpeed(input.steer, this.speedKmh, p.maxSteeringAngle, p.steeringFadeSpeed);
     this.steerInput = steer;
     const turnRadius = p.wheelbase / Math.max(Math.tan(Math.abs(steer)), 0.001);
-    const innerAngle = Math.atan(p.wheelbase / Math.max(turnRadius - p.trackWidth * 0.5, 0.1));
-    const outerAngle = Math.atan(p.wheelbase / (turnRadius + p.trackWidth * 0.5));
+    const innerAngle = Math.abs(steer) < 0.0001 ? 0 : Math.atan(p.wheelbase / Math.max(turnRadius - p.trackWidth * 0.5, 0.1));
+    const outerAngle = Math.abs(steer) < 0.0001 ? 0 : Math.atan(p.wheelbase / (turnRadius + p.trackWidth * 0.5));
     this.vehicle.setSteeringValue(steer < 0 ? -innerAngle : outerAngle, 0);
     this.vehicle.setSteeringValue(steer < 0 ? -outerAngle : innerAngle, 1);
 
@@ -243,8 +244,12 @@ export class PlayerVehicle {
     this.vehicle.applyEngineForce(-perWheelForce * rightTraction * direction, 3);
 
     const serviceBrake = this.isReverse ? 0 : clamp(input.brake, 0, 1) * engine.maxBrakeForce;
-    const frontBrake = serviceBrake * engine.frontBrakeBias;
-    const rearBrake = serviceBrake * (1 - engine.frontBrakeBias);
+    const frontSkid = Math.min(this.vehicle.wheelInfos[0].skidInfo ?? 1, this.vehicle.wheelInfos[1].skidInfo ?? 1);
+    const rearSkid = Math.min(this.vehicle.wheelInfos[2].skidInfo ?? 1, this.vehicle.wheelInfos[3].skidInfo ?? 1);
+    const frontAbs = this.absEnabled && serviceBrake > 0 ? clamp(frontSkid + 0.18, 0.3, 1) : 1;
+    const rearAbs = this.absEnabled && serviceBrake > 0 ? clamp(rearSkid + 0.18, 0.3, 1) : 1;
+    const frontBrake = serviceBrake * engine.frontBrakeBias * frontAbs;
+    const rearBrake = serviceBrake * (1 - engine.frontBrakeBias) * rearAbs;
     this.vehicle.setBrake(frontBrake, 0);
     this.vehicle.setBrake(frontBrake, 1);
     this.vehicle.setBrake(rearBrake + (input.handbrake ? engine.handbrakeForce : 0), 2);

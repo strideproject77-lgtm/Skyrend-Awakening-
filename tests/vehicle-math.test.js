@@ -45,6 +45,7 @@ test('Aetherion is configured as a rear-drive seven-speed V12 hypercar', () => {
 });
 
 test('Ackermann steering gives the inner front wheel a greater angle', () => {
+  assert.deepEqual(ackermannSteering(0, 2.72, 1.72), { left: 0, right: 0 });
   const right = ackermannSteering(0.3, 2.72, 1.72);
   const left = ackermannSteering(-0.3, 2.72, 1.72);
   assert.ok(right.right > right.left);
