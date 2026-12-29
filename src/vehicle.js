@@ -146,6 +146,54 @@ export class PlayerVehicle {
     }
     this.addMesh(car, new THREE.BoxGeometry(1.0, 0.13, 0.025), dark, [0, 0.28, -2.19]);
     this.addMesh(car, new THREE.BoxGeometry(1.1, 0.08, 0.025), dark, [0, 0.29, 2.2]);
+    // Sculpted wheel arches, aero channels and forged-carbon surface details.
+    const archMat = this.material(v.carbonColor, 0.42, 0.38);
+    for (const side of [-1, 1]) {
+      for (const z of [-this.spec.physics.wheelbase * 0.5, this.spec.physics.wheelbase * 0.5]) {
+        const arch = this.addMesh(car, new THREE.TorusGeometry(0.435, 0.062, 10, 36, Math.PI), archMat,
+          [side * (this.spec.physics.trackWidth * 0.5), 0.36, z], [Math.PI / 2, Math.PI / 2, 0]);
+        arch.scale.set(1, 1.04, 1);
+      }
+      // Deep side intake with a bright machined surround.
+      this.addMesh(car, new THREE.BoxGeometry(0.035, 0.27, 0.76), trim,
+        [side * 0.986, 0.59, 0.56], [0, 0, side * -0.08]);
+      this.addMesh(car, new THREE.BoxGeometry(0.026, 0.18, 0.55), dark,
+        [side * 1.008, 0.60, 0.56], [0, 0, side * -0.08]);
+      for (let vent = 0; vent < 3; vent++) {
+        this.addMesh(car, new THREE.BoxGeometry(0.025, 0.018, 0.42), carbon,
+          [side * 1.025, 0.55 + vent * 0.045, 0.56]);
+      }
+      // Front canards and rear diffuser strakes.
+      this.addMesh(car, new THREE.BoxGeometry(0.38, 0.045, 0.22), carbon,
+        [side * 0.91, 0.22, -2.17], [0, side * 0.12, side * -0.08]);
+      for (let fin = 0; fin < 3; fin++) {
+        this.addMesh(car, new THREE.BoxGeometry(0.035, 0.13, 0.54), carbon,
+          [side * (0.35 + fin * 0.18), 0.19, 2.05]);
+      }
+    }
+
+    // Raised centre spine, heat extraction vents and precision body accents.
+    this.addMesh(car, new THREE.BoxGeometry(0.11, 0.045, 1.18), paint, [0, 0.555, -1.52]);
+    for (const side of [-1, 1]) {
+      for (let vent = 0; vent < 4; vent++) {
+        this.addMesh(car, new THREE.BoxGeometry(0.055, 0.018, 0.34), dark,
+          [side * (0.43 + vent * 0.075), 0.615, 1.35 + vent * 0.045], [0.04, 0, side * 0.08]);
+      }
+    }
+    const accent = this.material(0xd6e0e8, 0.88, 0.22);
+    this.addMesh(car, new THREE.BoxGeometry(0.025, 0.018, 1.42), accent, [-0.91, 0.34, -0.02]);
+    this.addMesh(car, new THREE.BoxGeometry(0.025, 0.018, 1.42), accent, [0.91, 0.34, -0.02]);
+    this.addMesh(car, new THREE.BoxGeometry(1.55, 0.035, 0.055), carbon, [0, 1.17, 1.84]);
+    this.addMesh(car, new THREE.BoxGeometry(1.3, 0.025, 0.04), accent, [0, 1.165, 1.84]);
+
+    // Layered LED signatures and rear cooling mesh.
+    this.addMesh(car, new THREE.BoxGeometry(1.48, 0.035, 0.025), red, [0, 0.48, 2.105]);
+    this.addMesh(car, new THREE.BoxGeometry(0.92, 0.055, 0.03), white, [0, 0.49, -2.105]);
+    for (let slot = 0; slot < 7; slot++) {
+      this.addMesh(car, new THREE.BoxGeometry(0.12, 0.025, 0.025), dark,
+        [-0.42 + slot * 0.14, 0.38, 2.16]);
+    }
+
 
     // Active rear wing with uprights and a broad carbon blade.
     for (const side of [-1, 1]) {
@@ -242,7 +290,7 @@ export class PlayerVehicle {
     const rightTraction = this.tractionControl ? clamp(rightSlip + 0.16, 0.22, 1) : 1;
     const direction = this.isReverse ? -1 : 1;
     // Cannon-es computes wheel forward as contactNormal × wheelAxle.
-    // With axleLocal +Z, negative engine force propels this -Z-facing car.
+    // With a lateral -X axle and the contact normal +Y, the wheel-forward axis follows -Z.
     this.vehicle.applyEngineForce(-perWheelForce * leftTraction * direction, 2);
     this.vehicle.applyEngineForce(-perWheelForce * rightTraction * direction, 3);
 
