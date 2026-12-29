@@ -35,9 +35,14 @@ export function createWorld(scene, physics, mapDefinition) {
   ground.position.y = -0.19;
   ground.receiveShadow = true;
   scene.add(ground);
-  const floor = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: new CANNON.Material('asphalt') });
-  floor.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
-  floor.position.y = -0.18;
+  // A finite-thickness slab gives RaycastVehicle a robust, two-sided ray target.
+  // The rendered terrain top and physics surface both sit at y=-0.18.
+  const floor = new CANNON.Body({
+    mass: 0,
+    shape: new CANNON.Box(new CANNON.Vec3(900, 0.1, 900)),
+    material: new CANNON.Material('asphalt')
+  });
+  floor.position.y = -0.28;
   physics.addBody(floor);
 
   const roadMat = new THREE.MeshStandardMaterial({ color: 0x252b30, roughness: 0.91, metalness: 0.02 });
