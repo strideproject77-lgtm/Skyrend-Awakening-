@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { PlayerVehicle } from './vehicle.js';
+import { createGameRuntime } from './game/create-game-runtime.js';
 import { createWorld } from './world.js';
 import { createControls } from './controls.js';
 import './style.css';
@@ -28,11 +29,14 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.08;
 
+const runtime = createGameRuntime();
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.1, 1500);
 const physics = new CANNON.World();
-createWorld(scene, physics);
-const car = new PlayerVehicle(physics, scene);
+const mapDefinition = runtime.maps.get('kanto-coastal-test');
+createWorld(scene, physics, mapDefinition);
+const selectedVehicle = runtime.vehicles.get(runtime.garage.getSelectedVehicleId());
+const car = new PlayerVehicle(physics, scene, selectedVehicle);
 const controls = createControls(app);
 const speedEl = document.querySelector('#speed');
 const rpmEl = document.querySelector('#rpm');

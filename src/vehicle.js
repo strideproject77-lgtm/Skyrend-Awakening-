@@ -1,19 +1,20 @@
 import * as CANNON from 'cannon-es';
 import * as THREE from 'three';
-import { ENGINE, clamp, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from './vehicle-math.js';
+import { clamp, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from './vehicle-math.js';
 
 const V = (x, y, z) => new CANNON.Vec3(x, y, z);
 
 export class PlayerVehicle {
-  constructor(world, scene) {
+  constructor(world, scene, vehicleDefinition) {
     this.world = world;
     this.gear = 1;
     this.rpm = 900;
     this.speedKmh = 0;
     this.steerInput = 0;
     this.shiftLatch = false;
-    this.spec = ENGINE;
-    const chassis = new CANNON.Body({ mass: ENGINE.mass, material: new CANNON.Material('painted-metal'), linearDamping: 0.015, angularDamping: 0.28 });
+    if (!vehicleDefinition) throw new Error('PlayerVehicle requires a validated vehicle definition');
+    this.spec = vehicleDefinition;
+    const chassis = new CANNON.Body({ mass: this.spec.mass, material: new CANNON.Material('painted-metal'), linearDamping: 0.015, angularDamping: 0.28 });
     chassis.addShape(new CANNON.Box(V(0.91, 0.34, 2.02)), V(0, 0.12, 0));
     chassis.addShape(new CANNON.Box(V(0.76, 0.36, 0.92)), V(0, 0.68, -0.25));
     chassis.position.set(0, 1.35, 8);
@@ -33,7 +34,7 @@ export class PlayerVehicle {
       suspensionStiffness: 34, suspensionRestLength: 0.32,
       frictionSlip: 4.8, dampingRelaxation: 2.4, dampingCompression: 4.6,
       maxSuspensionForce: 100000, rollInfluence: 0.012,
-      radius: ENGINE.wheelRadius, maxSuspensionTravel: 0.28,
+      radius: this.spec.wheelRadius, maxSuspensionTravel: 0.28,
       customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true
     }));
     this.vehicle.addToWorld(world);
@@ -41,7 +42,7 @@ export class PlayerVehicle {
     this.mesh = this.createVisual(scene);
     this.wheelMeshes = wheelBase.map(() => {
       const wheel = new THREE.Group();
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(ENGINE.wheelRadius, ENGINE.wheelRadius, 0.24, 24), new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.94 }));
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(this.spec.wheelRadius, this.spec.wheelRadius, 0.24, 24), new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.94 }));
       tire.rotation.z = Math.PI / 2;
       wheel.add(tire);
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.245, 20), new THREE.MeshStandardMaterial({ color: 0x9ca8b6, metalness: 0.82, roughness: 0.26 }));
@@ -83,8 +84,8 @@ export class PlayerVehicle {
   update(input, dt) {
     const speed = this.body.velocity.length() * 3.6;
     this.speedKmh = speed;
-    if (input.shiftUp && !this.shiftLatch) this.gear = shiftGear(this.gear, 1);
-    if (input.shiftDown && !this.shiftLatch) this.gear = shiftGear(this.gear, -1);
+    if (input.shiftUp && !this.shiftLatch) this.gear = shiftGear(this.gear, 1, this.spec.gearRatios.length);
+    if (input.shiftDown && !this.shiftLatch) this.gear = shiftGear(this.gear, -1, this.spec.gearRatios.length);
     this.shiftLatch = input.shiftUp || input.shiftDown;
     this.steerInput = steeringForSpeed(input.steer, speed);
     this.vehicle.setSteeringValue(this.steerInput, 0);
