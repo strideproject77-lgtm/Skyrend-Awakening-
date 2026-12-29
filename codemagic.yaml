@@ -1,6 +1,6 @@
 workflows:
-  skyrend-ios-ipa:
-    name: Skyrend iOS IPA
+  shinkai-ios-ipa:
+    name: SHINKAI iOS IPA
     max_build_duration: 90
     instance_type: mac_mini_m2
     environment:
@@ -9,9 +9,9 @@ workflows:
       cocoapods: default
       ios_signing:
         distribution_type: ad_hoc
-        bundle_identifier: com.strideproject.skyrend
+        bundle_identifier: com.shinkai.automotive
     scripts:
-      - name: Install web dependencies and build
+      - name: Install web dependencies and test
         script: |
           npm install
           npm test

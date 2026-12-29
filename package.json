@@ -1,5 +1,5 @@
 {
-  "name": "skyrend-awakening",
+  "name": "shinkai-automotive-simulator",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,9 @@
     "ios:prepare": "cap add ios && cap sync ios"
   },
   "dependencies": {
-    "@capacitor/core": "^7.4.3"
+    "@capacitor/core": "^7.4.3",
+    "cannon-es": "^0.20.0",
+    "three": "^0.174.0"
   },
   "devDependencies": {
     "@capacitor/android": "^7.4.3",
@@ -22,7 +24,5 @@
     "vite": "^6.3.5",
     "typescript": "^5.9.3"
   },
-  "engines": {
-    "node": ">=22"
-  }
+  "engines": { "node": ">=22" }
 }

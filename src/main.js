@@ -1,0 +1,86 @@
+import * as THREE from 'three';
+import * as CANNON from 'cannon-es';
+import { PlayerVehicle } from './vehicle.js';
+import { createWorld } from './world.js';
+import { createControls } from './controls.js';
+import './style.css';
+
+const app = document.querySelector('#app');
+app.innerHTML = `
+  <canvas id="viewport" aria-label="SHINKAI driving world"></canvas>
+  <header class="topbar"><div class="brand"><span class="brand-mark">S</span><div><strong>SHINKAI</strong><small>OPEN ROAD // DRIVER TEST</small></div></div><div class="status"><span class="live-dot"></span> PHYSICS ACTIVE</div></header>
+  <section class="telemetry"><div><small>SPEED</small><strong id="speed">000</strong><em>KM/H</em></div><div><small>ENGINE</small><strong id="rpm">0900</strong><em>RPM</em></div><div><small>GEAR</small><strong id="gear">1</strong><em>MT</em></div></section>
+  <div class="hint">WASD / ARROWS TO DRIVE <span>Q / E SHIFT</span></div>
+  <section class="mobile-controls" aria-label="Driving controls">
+    <div class="steering"><button data-control="left" aria-label="Steer left">◀</button><button data-control="right" aria-label="Steer right">▶</button></div>
+    <div class="pedals"><button data-control="brake" class="brake">BRAKE</button><button data-control="throttle" class="accelerate">THROTTLE</button><button data-control="handbrake" class="handbrake">HANDBRAKE</button></div>
+  </section>
+  <footer class="footer"><span>JAPAN // TEST ROUTE 01</span><span>ESC: PAUSE SOON · BUILD 0.1</span></footer>
+`;
+
+const canvas = document.querySelector('#viewport');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.1, 1500);
+const physics = new CANNON.World();
+createWorld(scene, physics);
+const car = new PlayerVehicle(physics, scene);
+const controls = createControls(app);
+const speedEl = document.querySelector('#speed');
+const rpmEl = document.querySelector('#rpm');
+const gearEl = document.querySelector('#gear');
+const cameraTarget = new THREE.Vector3();
+const cameraPosition = new THREE.Vector3();
+const clock = new THREE.Clock();
+let accumulator = 0;
+const fixedStep = 1 / 60;
+let lastShift = 0;
+
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+addEventListener('resize', resize);
+
+function updateCamera(dt) {
+  const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(car.mesh.quaternion);
+  const up = new THREE.Vector3(0, 1, 0);
+  const speedBlend = Math.min(car.speedKmh / 180, 1);
+  cameraPosition.copy(car.mesh.position).addScaledVector(forward, -7.8 - speedBlend * 2.8).addScaledVector(up, 3.1 + speedBlend * 0.65);
+  camera.position.lerp(cameraPosition, 1 - Math.exp(-dt * 4.8));
+  cameraTarget.copy(car.mesh.position).addScaledVector(forward, 5.5);
+  camera.lookAt(cameraTarget);
+  camera.fov = THREE.MathUtils.lerp(camera.fov, 66 + speedBlend * 7, 1 - Math.exp(-dt * 2.2));
+  camera.updateProjectionMatrix();
+}
+
+function frame() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  accumulator += dt;
+  const input = controls.read();
+  if (input.shiftUp || input.shiftDown) lastShift = performance.now();
+  while (accumulator >= fixedStep) {
+    car.update(input, fixedStep);
+    physics.step(fixedStep);
+    accumulator -= fixedStep;
+  }
+  updateCamera(dt);
+  speedEl.textContent = String(Math.round(car.speedKmh)).padStart(3, '0');
+  rpmEl.textContent = String(Math.round(car.rpm)).padStart(4, '0');
+  gearEl.textContent = String(car.gear);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) accumulator = 0; });
+requestAnimationFrame(frame);
+
+if (import.meta.hot) import.meta.hot.dispose(() => { controls.dispose(); renderer.dispose(); });
