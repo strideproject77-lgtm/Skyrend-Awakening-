@@ -9,29 +9,43 @@ import './style.css';
 const app = document.querySelector('#app');
 app.innerHTML = `
   <canvas id="viewport" tabindex="0" aria-label="SHINKAI driving world"></canvas>
-  <header class="topbar"><div class="brand"><span class="brand-mark">S</span><div><strong>SHINKAI</strong><small>HYPERCAR // VEHICLE DYNAMICS</small></div></div><div class="status"><span class="live-dot"></span> PHYSICS ACTIVE</div></header>
-  <section class="telemetry"><div><small>SPEED</small><strong id="speed">000</strong><em>KM/H</em></div><div><small>ENGINE</small><strong id="rpm">0900</strong><em>RPM</em></div><div><small>GEAR</small><strong id="gear">1</strong><em>DCT</em></div></section>
-  <div class="hint">WASD / ARROWS TO DRIVE <span>Q / E SHIFT</span></div>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">S</span><div><strong>SHINKAI</strong><small>OPEN ROAD // AUTOMOTIVE SIMULATOR</small></div></div>
+    <div class="status"><span class="live-dot"></span><span>LIVE SIMULATION</span></div>
+  </header>
+  <section class="telemetry" aria-label="Vehicle telemetry">
+    <div><small>SPEED</small><strong id="speed">000</strong><em>KM/H</em></div>
+    <i></i>
+    <div><small>ENGINE</small><strong id="rpm">0950</strong><em>RPM</em></div>
+    <i></i>
+    <div><small>GEAR</small><strong id="gear">1</strong><em>DCT</em></div>
+  </section>
+  <div class="hint"><b>W A S D</b> / ARROWS <span>Q / E SHIFT</span></div>
   <section class="mobile-controls" aria-label="Driving controls">
     <div class="steering"><button data-control="left" aria-label="Steer left">◀</button><button data-control="right" aria-label="Steer right">▶</button></div>
-    <div class="pedals"><button data-control="brake" class="brake">BRAKE</button><button data-control="throttle" class="accelerate">THROTTLE</button><button data-control="handbrake" class="handbrake">HANDBRAKE</button></div>
+    <div class="pedals"><button data-control="brake" class="brake">BRAKE</button><button data-control="throttle" class="accelerate">THROTTLE</button><button data-control="handbrake" class="handbrake">E-BRAKE</button></div>
   </section>
-  <footer class="footer"><span>JAPAN // TEST ROUTE 01</span><span>ESC: PAUSE SOON · BUILD 0.1</span></footer>
+  <footer class="footer"><span>JAPAN // KANTO COASTLINE</span><span>V12-RS · 7-SPEED DCT</span></footer>
+  <div class="corner-mark">SHINKAI <span>DRIVING EXPERIENCE</span></div>
 `;
 
 const canvas = document.querySelector('#viewport');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.65));
+const isTouchDevice = matchMedia('(pointer: coarse)').matches;
+const renderer = new THREE.WebGLRenderer({
+  canvas, antialias: true, alpha: false, powerPreference: 'high-performance',
+  stencil: false, depth: true
+});
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouchDevice ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.12;
 
 const runtime = createGameRuntime();
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(66, innerWidth / innerHeight, 0.1, 1500);
+const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 1800);
 const physics = new CANNON.World();
 const mapDefinition = runtime.maps.get('kanto-coastal-test');
 createWorld(scene, physics, mapDefinition);
@@ -46,12 +60,12 @@ const cameraPosition = new THREE.Vector3();
 const clock = new THREE.Clock();
 let accumulator = 0;
 const fixedStep = 1 / 60;
-let lastShift = 0;
 let latestInput = { throttle: 0, brake: 0, steer: 0, handbrake: false, shiftUp: false, shiftDown: false };
 
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouchDevice ? 1.5 : 2));
   renderer.setSize(innerWidth, innerHeight);
 }
 addEventListener('resize', resize);
@@ -59,12 +73,15 @@ addEventListener('resize', resize);
 function updateCamera(dt) {
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(car.mesh.quaternion);
   const up = new THREE.Vector3(0, 1, 0);
-  const speedBlend = Math.min(car.speedKmh / 180, 1);
-  cameraPosition.copy(car.mesh.position).addScaledVector(forward, -7.8 - speedBlend * 2.8).addScaledVector(up, 3.1 + speedBlend * 0.65);
-  camera.position.lerp(cameraPosition, 1 - Math.exp(-dt * 4.8));
-  cameraTarget.copy(car.mesh.position).addScaledVector(forward, 5.5);
+  const speedBlend = THREE.MathUtils.smoothstep(car.speedKmh, 0, 220);
+  const chaseDistance = 8.4 + speedBlend * 3.8;
+  const chaseHeight = 3.35 + speedBlend * 0.8;
+  cameraPosition.copy(car.mesh.position).addScaledVector(forward, -chaseDistance).addScaledVector(up, chaseHeight);
+  camera.position.lerp(cameraPosition, 1 - Math.exp(-dt * (3.8 + speedBlend)));
+  cameraTarget.copy(car.mesh.position).addScaledVector(forward, 5.8 + speedBlend * 2.2);
+  cameraTarget.y += 0.55;
   camera.lookAt(cameraTarget);
-  camera.fov = THREE.MathUtils.lerp(camera.fov, 66 + speedBlend * 7, 1 - Math.exp(-dt * 2.2));
+  camera.fov = THREE.MathUtils.lerp(camera.fov, 64 + speedBlend * 8, 1 - Math.exp(-dt * 1.8));
   camera.updateProjectionMatrix();
 }
 
@@ -73,7 +90,6 @@ function frame() {
   accumulator += dt;
   const input = controls.read();
   latestInput = { ...input };
-  if (input.shiftUp || input.shiftDown) lastShift = performance.now();
   while (accumulator >= fixedStep) {
     car.update(input, fixedStep);
     physics.step(fixedStep);
@@ -87,32 +103,56 @@ function frame() {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
+
+// Mobile Safari gesture guards: CSS handles touch-action; these handlers cover
+// Safari's page-level gesture and double-tap defaults without blocking controls.
+const preventBrowserGesture = event => event.preventDefault();
+document.addEventListener('gesturestart', preventBrowserGesture, { passive: false });
+document.addEventListener('gesturechange', preventBrowserGesture, { passive: false });
+document.addEventListener('gestureend', preventBrowserGesture, { passive: false });
+document.addEventListener('dblclick', preventBrowserGesture, { passive: false });
+document.addEventListener('selectstart', preventBrowserGesture, { passive: false });
+document.addEventListener('contextmenu', preventBrowserGesture, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', event => {
+  const now = performance.now();
+  if (now - lastTouchEnd < 320) event.preventDefault();
+  lastTouchEnd = now;
+}, { passive: false });
 document.addEventListener('visibilitychange', () => { if (document.hidden) accumulator = 0; });
 requestAnimationFrame(frame);
 
-if (import.meta.hot) import.meta.hot.dispose(() => { controls.dispose(); renderer.dispose(); });
+if (import.meta.hot) import.meta.hot.dispose(() => {
+  controls.dispose();
+  renderer.dispose();
+  document.removeEventListener('gesturestart', preventBrowserGesture);
+  document.removeEventListener('gesturechange', preventBrowserGesture);
+  document.removeEventListener('gestureend', preventBrowserGesture);
+  document.removeEventListener('dblclick', preventBrowserGesture);
+  document.removeEventListener('selectstart', preventBrowserGesture);
+  document.removeEventListener('contextmenu', preventBrowserGesture);
+});
 
-
- // Read-only browser QA telemetry. Playwright drives the same real keyboard input
- // handlers used by players; this surface only exposes live simulation state.
- Object.defineProperty(window, '__SHINKAI_DIAGNOSTICS__', {
-   configurable: false,
-   enumerable: false,
-   value: Object.freeze({
-     snapshot: () => ({
-       speedKmh: car.speedKmh,
-       rpm: car.rpm,
-       gear: car.isReverse ? 'R' : car.gear,
-       steerInput: car.steerInput,
-       engineLoad: car.engineLoad,
-       input: { ...latestInput },
-       position: { x: car.body.position.x, y: car.body.position.y, z: car.body.position.z },
-       velocity: { x: car.body.velocity.x, y: car.body.velocity.y, z: car.body.velocity.z },
-       wheelContacts: car.vehicle.wheelInfos.filter(wheel => wheel.isInContact).length,
-       wheels: car.vehicle.wheelInfos.map(wheel => ({ contact: wheel.isInContact, suspensionLength: wheel.suspensionLength, rayDistance: wheel.raycastResult.distance, hasGroundBody: Boolean(wheel.raycastResult.body), connection: { x: wheel.chassisConnectionPointWorld.x, y: wheel.chassisConnectionPointWorld.y, z: wheel.chassisConnectionPointWorld.z }, direction: { x: wheel.directionWorld.x, y: wheel.directionWorld.y, z: wheel.directionWorld.z } })),
-       rearEngineForce: car.vehicle.wheelInfos.slice(2).map(wheel => wheel.engineForce),
-       canvas: { width: canvas.width, height: canvas.height },
-       renderer: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
-     })
-   })
- });
+// Read-only telemetry used by real Chromium gameplay tests.
+Object.defineProperty(window, '__SHINKAI_DIAGNOSTICS__', {
+  configurable: false,
+  enumerable: false,
+  value: Object.freeze({
+    snapshot: () => ({
+      speedKmh: car.speedKmh, rpm: car.rpm, gear: car.isReverse ? 'R' : car.gear,
+      steerInput: car.steerInput, engineLoad: car.engineLoad, input: { ...latestInput },
+      position: { x: car.body.position.x, y: car.body.position.y, z: car.body.position.z },
+      velocity: { x: car.body.velocity.x, y: car.body.velocity.y, z: car.body.velocity.z },
+      wheelContacts: car.vehicle.wheelInfos.filter(wheel => wheel.isInContact).length,
+      wheels: car.vehicle.wheelInfos.map(wheel => ({
+        contact: wheel.isInContact, suspensionLength: wheel.suspensionLength,
+        rayDistance: wheel.raycastResult.distance, hasGroundBody: Boolean(wheel.raycastResult.body),
+        connection: { x: wheel.chassisConnectionPointWorld.x, y: wheel.chassisConnectionPointWorld.y, z: wheel.chassisConnectionPointWorld.z },
+        direction: { x: wheel.directionWorld.x, y: wheel.directionWorld.y, z: wheel.directionWorld.z }
+      })),
+      rearEngineForce: car.vehicle.wheelInfos.slice(2).map(wheel => wheel.engineForce),
+      canvas: { width: canvas.width, height: canvas.height },
+      renderer: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
+    })
+  })
+});

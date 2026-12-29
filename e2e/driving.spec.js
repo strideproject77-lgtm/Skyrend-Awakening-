@@ -1,13 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 
-test('real Chromium gameplay: render, accelerate, steer and brake', async ({ page }, testInfo) => {
+test('real Chromium gameplay: render, accelerate, steer, brake and mobile gesture guards', async ({ page }, testInfo) => {
   const pageErrors = [];
   const consoleErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
-  page.on('console', message => {
-    if (message.type() === 'error') consoleErrors.push(message.text());
-  });
+  page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
 
   await page.goto('/');
   const viewport = page.locator('#viewport');
@@ -24,7 +22,6 @@ test('real Chromium gameplay: render, accelerate, steer and brake', async ({ pag
   await page.waitForTimeout(4000);
   const throttleHeld = await read();
   await page.keyboard.up('w');
-  await page.waitForTimeout(100);
 
   await page.keyboard.down('d');
   await expect.poll(async () => (await read()).input.steer, { timeout: 3000 }).toBe(1);
@@ -38,23 +35,34 @@ test('real Chromium gameplay: render, accelerate, steer and brake', async ({ pag
   const brakeHeld = await read();
   await page.keyboard.up('ArrowDown');
 
+  const gestureChecks = await page.evaluate(() => {
+    const canvas = document.querySelector('#viewport');
+    const button = document.querySelector('[data-control="throttle"]');
+    const selection = getComputedStyle(document.body).userSelect;
+    const touchAction = getComputedStyle(canvas).touchAction;
+    const event = new MouseEvent('dblclick', { bubbles: true, cancelable: true });
+    document.dispatchEvent(event);
+    return { selection, touchAction, doubleClickPrevented: event.defaultPrevented, buttonTouchAction: getComputedStyle(button).touchAction };
+  });
+
   await page.screenshot({ path: testInfo.outputPath('final-gameplay.png'), fullPage: true });
   await writeFile(testInfo.outputPath('telemetry.json'), JSON.stringify({
     browser: await page.evaluate(() => navigator.userAgent),
-    initial,
-    throttleHeld,
-    steeringHeld,
-    brakeHeld,
-    pageErrors,
-    consoleErrors
+    initial, throttleHeld, steeringHeld, brakeHeld, gestureChecks, pageErrors, consoleErrors
   }, null, 2));
 
   expect(initial.canvas.width).toBeGreaterThan(0);
   expect(initial.canvas.height).toBeGreaterThan(0);
+  expect(throttleHeld.input.throttle).toBe(1);
   expect(throttleHeld.engineLoad).toBe(1);
   expect(throttleHeld.position.z).toBeLessThan(initial.position.z - 1);
   expect(throttleHeld.speedKmh).toBeGreaterThan(5);
   expect(steeringHeld.steerInput).toBeGreaterThan(0);
   expect(brakeHeld.speedKmh).toBeLessThan(steeringHeld.speedKmh);
+  expect(gestureChecks.selection).toBe('none');
+  expect(gestureChecks.touchAction).toBe('none');
+  expect(gestureChecks.doubleClickPrevented).toBe(true);
+  expect(gestureChecks.buttonTouchAction).toBe('none');
   expect(pageErrors, 'uncaught browser exceptions').toEqual([]);
+  expect(consoleErrors, 'browser console errors').toEqual([]);
 });

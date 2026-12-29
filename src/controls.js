@@ -1,39 +1,58 @@
 export function createControls(root) {
   const state = { throttle: 0, brake: 0, steer: 0, handbrake: false, shiftUp: false, shiftDown: false };
   const keys = new Set();
-  const keyMap = { ArrowUp: 'throttle', KeyW: 'throttle', ArrowDown: 'brake', KeyS: 'brake', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'handbrake', KeyE: 'shiftUp', KeyQ: 'shiftDown' };
-  const onKeyDown = e => {
-    if (!keyMap[e.code]) return;
-    e.preventDefault();
-    keys.add(e.code);
+  const keyMap = {
+    ArrowUp: 'throttle', KeyW: 'throttle',
+    ArrowDown: 'brake', KeyS: 'brake',
+    ArrowLeft: 'left', KeyA: 'left',
+    ArrowRight: 'right', KeyD: 'right',
+    Space: 'handbrake', KeyE: 'shiftUp', KeyQ: 'shiftDown'
   };
-  const onKeyUp = e => keys.delete(e.code);
+  const onKeyDown = event => {
+    if (event.repeat && (event.code === 'KeyE' || event.code === 'KeyQ')) return;
+    if (!keyMap[event.code]) return;
+    event.preventDefault();
+    keys.add(event.code);
+  };
+  const onKeyUp = event => {
+    if (keyMap[event.code]) {
+      event.preventDefault();
+      keys.delete(event.code);
+    }
+  };
   const onBlur = () => keys.clear();
+  const onVisibility = () => { if (document.hidden) keys.clear(); };
   window.addEventListener('keydown', onKeyDown, { passive: false });
-  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('keyup', onKeyUp, { passive: false });
   window.addEventListener('blur', onBlur);
+  document.addEventListener('visibilitychange', onVisibility);
 
   const pointers = new Map();
+  const releasePointer = event => {
+    pointers.delete(event.pointerId);
+    event.currentTarget?.classList.remove('pressed');
+  };
   root.querySelectorAll('[data-control]').forEach(button => {
     const action = button.dataset.control;
-    button.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      button.setPointerCapture?.(e.pointerId);
-      pointers.set(e.pointerId, action);
+    button.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      event.preventDefault();
+      button.focus({ preventScroll: true });
+      button.setPointerCapture?.(event.pointerId);
+      pointers.set(event.pointerId, action);
       button.classList.add('pressed');
-    });
-    const release = e => {
-      pointers.delete(e.pointerId);
-      button.classList.remove('pressed');
-    };
-    button.addEventListener('pointerup', release);
-    button.addEventListener('pointercancel', release);
-    button.addEventListener('lostpointercapture', release);
+    }, { passive: false });
+    button.addEventListener('pointerup', releasePointer);
+    button.addEventListener('pointercancel', releasePointer);
+    button.addEventListener('lostpointercapture', releasePointer);
+    button.addEventListener('contextmenu', event => event.preventDefault());
   });
 
   return {
     read() {
-      const active = new Set([...keys, ...pointers.values()]);
+      // Keyboard keys are physical KeyboardEvent.code values. Resolve them
+      // through keyMap before combining them with on-screen pointer actions.
+      const active = new Set([...Array.from(keys, code => keyMap[code]), ...pointers.values()]);
       state.throttle = Number(active.has('throttle'));
       state.brake = Number(active.has('brake'));
       state.steer = Number(active.has('left')) * -1 + Number(active.has('right'));
@@ -46,6 +65,9 @@ export function createControls(root) {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
+      pointers.clear();
+      keys.clear();
     }
   };
 }
