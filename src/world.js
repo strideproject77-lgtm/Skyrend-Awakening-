@@ -12,6 +12,21 @@ export function createWorld(scene, physics, mapDefinition) {
   physics.defaultContactMaterial.restitution = 0.015;
 
   scene.background = new THREE.Color(environment.skyColor);
+  // Atmospheric sky gradient gives the coastal horizon depth without a texture dependency.
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(1450, 32, 20),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        zenith: { value: new THREE.Color(0x42677f) },
+        horizon: { value: new THREE.Color(environment.skyColor) }
+      },
+      vertexShader: 'varying vec3 vWorldPosition; void main(){ vec4 world=modelMatrix*vec4(position,1.0); vWorldPosition=world.xyz; gl_Position=projectionMatrix*viewMatrix*world; }',
+      fragmentShader: 'uniform vec3 zenith; uniform vec3 horizon; varying vec3 vWorldPosition; void main(){ float h=normalize(vWorldPosition).y; float blend=smoothstep(-0.12,0.72,h); gl_FragColor=vec4(mix(horizon,zenith,blend),1.0); }'
+    })
+  );
+  scene.add(sky);
   scene.fog = new THREE.FogExp2(environment.fogColor, environment.fogDensity * 0.82);
   scene.add(new THREE.HemisphereLight(0xdceeff, 0x59614f, 1.75));
   scene.add(new THREE.AmbientLight(0xc4d8e8, 0.28));
@@ -44,6 +59,26 @@ export function createWorld(scene, physics, mapDefinition) {
   });
   floor.position.y = -0.28;
   physics.addBody(floor);
+
+  // Open ocean on the left side of the coastal route with a narrow sandy verge.
+  const ocean = new THREE.Mesh(
+    new THREE.PlaneGeometry(300, roadConfig.length + 500),
+    new THREE.MeshPhysicalMaterial({
+      color: 0x1c6578, roughness: 0.24, metalness: 0.12,
+      clearcoat: 0.9, clearcoatRoughness: 0.16
+    })
+  );
+  ocean.rotation.x = -Math.PI / 2;
+  ocean.position.set(-225, -0.155, roadConfig.centerZ);
+  ocean.receiveShadow = true;
+  scene.add(ocean);
+  const beach = new THREE.Mesh(
+    new THREE.PlaneGeometry(34, roadConfig.length + 500),
+    new THREE.MeshStandardMaterial({ color: 0xb5a17d, roughness: 1 })
+  );
+  beach.rotation.x = -Math.PI / 2;
+  beach.position.set(-57, -0.165, roadConfig.centerZ);
+  scene.add(beach);
 
   const roadMat = new THREE.MeshStandardMaterial({ color: 0x252b30, roughness: 0.91, metalness: 0.02 });
   const road = new THREE.Mesh(new THREE.PlaneGeometry(roadConfig.width, roadConfig.length), roadMat);

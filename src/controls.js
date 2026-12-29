@@ -1,12 +1,12 @@
 export function createControls(root) {
-  const state = { throttle: 0, brake: 0, steer: 0, handbrake: false, shiftUp: false, shiftDown: false };
+  const state = { throttle: 0, brake: 0, steer: 0, handbrake: false, shiftUp: false, shiftDown: false, cameraToggle: false };
   const keys = new Set();
   const keyMap = {
     ArrowUp: 'throttle', KeyW: 'throttle',
     ArrowDown: 'brake', KeyS: 'brake',
     ArrowLeft: 'left', KeyA: 'left',
     ArrowRight: 'right', KeyD: 'right',
-    Space: 'handbrake', KeyE: 'shiftUp', KeyQ: 'shiftDown'
+    Space: 'handbrake', KeyE: 'shiftUp', KeyQ: 'shiftDown', KeyC: 'camera'
   };
   const onKeyDown = event => {
     if (event.repeat && (event.code === 'KeyE' || event.code === 'KeyQ')) return;
@@ -59,6 +59,7 @@ export function createControls(root) {
       state.handbrake = active.has('handbrake');
       state.shiftUp = active.has('shiftUp');
       state.shiftDown = active.has('shiftDown');
+      state.cameraToggle = active.has('camera');
       return state;
     },
     dispose() {

@@ -35,6 +35,12 @@ test('real Chromium gameplay: render, accelerate, steer, brake and mobile gestur
   const brakeHeld = await read();
   await page.keyboard.up('ArrowDown');
 
+  const cameraButton = page.locator('.camera-toggle');
+  await cameraButton.click();
+  await expect.poll(async () => (await read()).cameraMode).toBe('hood');
+  await cameraButton.click();
+  await expect.poll(async () => (await read()).cameraMode).toBe('chase');
+
   const gestureChecks = await page.evaluate(() => {
     const canvas = document.querySelector('#viewport');
     const button = document.querySelector('[data-control="throttle"]');

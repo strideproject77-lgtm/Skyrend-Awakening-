@@ -20,7 +20,7 @@ app.innerHTML = `
     <i></i>
     <div><small>GEAR</small><strong id="gear">1</strong><em>DCT</em></div>
   </section>
-  <div class="hint"><b>W A S D</b> / ARROWS <span>Q / E SHIFT</span></div>
+  <div class="hint"><b>W A S D</b> / ARROWS <span>Q / E SHIFT</span><button class="camera-toggle" data-control="camera" aria-label="Switch camera view">CAM: CHASE</button></div>
   <section class="mobile-controls" aria-label="Driving controls">
     <div class="steering"><button data-control="left" aria-label="Steer left">◀</button><button data-control="right" aria-label="Steer right">▶</button></div>
     <div class="pedals"><button data-control="brake" class="brake">BRAKE</button><button data-control="throttle" class="accelerate">THROTTLE</button><button data-control="handbrake" class="handbrake">E-BRAKE</button></div>
@@ -55,12 +55,16 @@ const controls = createControls(app);
 const speedEl = document.querySelector('#speed');
 const rpmEl = document.querySelector('#rpm');
 const gearEl = document.querySelector('#gear');
+const cameraToggle = document.querySelector('.camera-toggle');
 const cameraTarget = new THREE.Vector3();
 const cameraPosition = new THREE.Vector3();
 const clock = new THREE.Clock();
 let accumulator = 0;
 const fixedStep = 1 / 60;
-let latestInput = { throttle: 0, brake: 0, steer: 0, handbrake: false, shiftUp: false, shiftDown: false };
+let latestInput = { throttle: 0, brake: 0, steer: 0, handbrake: false, shiftUp: false, shiftDown: false, cameraToggle: false };
+let cameraMode = 'chase';
+let cameraToggleLatch = false;
+let cameraShake = 0;
 
 function resize() {
   camera.aspect = innerWidth / innerHeight;
@@ -74,14 +78,22 @@ function updateCamera(dt) {
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(car.mesh.quaternion);
   const up = new THREE.Vector3(0, 1, 0);
   const speedBlend = THREE.MathUtils.smoothstep(car.speedKmh, 0, 220);
-  const chaseDistance = 8.4 + speedBlend * 3.8;
-  const chaseHeight = 3.35 + speedBlend * 0.8;
-  cameraPosition.copy(car.mesh.position).addScaledVector(forward, -chaseDistance).addScaledVector(up, chaseHeight);
-  camera.position.lerp(cameraPosition, 1 - Math.exp(-dt * (3.8 + speedBlend)));
-  cameraTarget.copy(car.mesh.position).addScaledVector(forward, 5.8 + speedBlend * 2.2);
-  cameraTarget.y += 0.55;
+  if (cameraMode === 'hood') {
+    cameraPosition.copy(car.mesh.position).addScaledVector(forward, 0.55).addScaledVector(up, 1.28);
+    cameraTarget.copy(car.mesh.position).addScaledVector(forward, 24).addScaledVector(up, 0.95);
+  } else {
+    const chaseDistance = 8.4 + speedBlend * 3.8;
+    const chaseHeight = 3.35 + speedBlend * 0.8;
+    cameraPosition.copy(car.mesh.position).addScaledVector(forward, -chaseDistance).addScaledVector(up, chaseHeight);
+    cameraTarget.copy(car.mesh.position).addScaledVector(forward, 5.8 + speedBlend * 2.2);
+    cameraTarget.y += 0.55;
+  }
+  cameraShake = THREE.MathUtils.damp(cameraShake, car.speedKmh > 150 ? 0.018 : 0, dt, 5);
+  const shake = Math.sin(clock.elapsedTime * 31) * cameraShake;
+  cameraPosition.y += shake;
+  camera.position.lerp(cameraPosition, 1 - Math.exp(-dt * (cameraMode === 'hood' ? 7.5 : 3.8 + speedBlend)));
   camera.lookAt(cameraTarget);
-  camera.fov = THREE.MathUtils.lerp(camera.fov, 64 + speedBlend * 8, 1 - Math.exp(-dt * 1.8));
+  camera.fov = THREE.MathUtils.lerp(camera.fov, (cameraMode === 'hood' ? 78 : 64) + speedBlend * 8, 1 - Math.exp(-dt * 1.8));
   camera.updateProjectionMatrix();
 }
 
@@ -90,6 +102,11 @@ function frame() {
   accumulator += dt;
   const input = controls.read();
   latestInput = { ...input };
+  if (input.cameraToggle && !cameraToggleLatch) {
+    cameraMode = cameraMode === 'chase' ? 'hood' : 'chase';
+    cameraToggle.textContent = cameraMode === 'chase' ? 'CAM: CHASE' : 'CAM: HOOD';
+  }
+  cameraToggleLatch = input.cameraToggle;
   while (accumulator >= fixedStep) {
     car.update(input, fixedStep);
     physics.step(fixedStep);
@@ -139,7 +156,7 @@ Object.defineProperty(window, '__SHINKAI_DIAGNOSTICS__', {
   enumerable: false,
   value: Object.freeze({
     snapshot: () => ({
-      speedKmh: car.speedKmh, rpm: car.rpm, gear: car.isReverse ? 'R' : car.gear,
+      speedKmh: car.speedKmh, rpm: car.rpm, cameraMode, gear: car.isReverse ? 'R' : car.gear,
       steerInput: car.steerInput, engineLoad: car.engineLoad, input: { ...latestInput },
       position: { x: car.body.position.x, y: car.body.position.y, z: car.body.position.z },
       velocity: { x: car.body.velocity.x, y: car.body.velocity.y, z: car.body.velocity.z },

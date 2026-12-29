@@ -98,6 +98,8 @@ button { -webkit-appearance: none; appearance: none; }
   backdrop-filter: blur(12px);
 }
 .hint b { color: #fff; font-weight: 700; }
+.camera-toggle { display: block; margin-top: 9px; padding: 7px 9px; border: 1px solid rgba(230,182,106,.55); border-radius: 3px; background: rgba(230,182,106,.12); color: #f2c57f; font: 700 8px Inter, ui-sans-serif, system-ui, sans-serif; letter-spacing: .12em; touch-action: none; -webkit-user-select: none; user-select: none; }
+.camera-toggle.pressed { background: rgba(230,182,106,.32); }
 .hint span { margin-left: 13px; color: #e6b66a; }
 .footer {
   position: absolute; z-index: 2; left: 28px; right: 28px;
@@ -161,8 +163,9 @@ button { -webkit-appearance: none; appearance: none; }
   .telemetry i { height: 29px; }
   .telemetry strong { font-size: 22px; }
   .telemetry small, .telemetry em { font-size: 6px; }
-  .hint { top: 88px; right: 12px; max-width: 126px; padding: 9px; font-size: 6px; line-height: 1.8; }
+  .hint { top: 88px; right: 12px; max-width: 138px; padding: 9px; font-size: 6px; line-height: 1.8; }
   .hint span { display: block; margin: 0; }
+  .camera-toggle { margin-top: 6px; padding: 6px 7px; font-size: 7px; }
   .mobile-controls { padding: 0 12px; bottom: calc(39px + env(safe-area-inset-bottom)); }
   .steering, .pedals { gap: 6px; }
   .steering button { width: 47px; height: 47px; font-size: 16px; }
