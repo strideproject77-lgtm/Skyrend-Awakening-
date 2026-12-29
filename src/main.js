@@ -35,13 +35,13 @@ const renderer = new THREE.WebGLRenderer({
   canvas, antialias: true, alpha: false, powerPreference: 'high-performance',
   stencil: false, depth: true
 });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouchDevice ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouchDevice ? 1.65 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;\nrenderer.shadowMap.autoUpdate = true;\nrenderer.info.autoReset = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.18;\nrenderer.setClearColor(0x91b5c5, 1);
 
 const runtime = createGameRuntime();
 const scene = new THREE.Scene();
