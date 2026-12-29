@@ -89,3 +89,28 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) accum
 requestAnimationFrame(frame);
 
 if (import.meta.hot) import.meta.hot.dispose(() => { controls.dispose(); renderer.dispose(); });
+
+
+// Read-only browser QA telemetry. Playwright drives the same real keyboard input
+// handlers used by players; this surface only exposes live simulation state.
+if (import.meta.env.DEV || import.meta.env.MODE === 'production') {
+  Object.defineProperty(window, '__SHINKAI_DIAGNOSTICS__', {
+    configurable: false,
+    enumerable: false,
+    value: Object.freeze({
+      snapshot: () => ({
+        speedKmh: car.speedKmh,
+        rpm: car.rpm,
+        gear: car.isReverse ? 'R' : car.gear,
+        steerInput: car.steerInput,
+        engineLoad: car.engineLoad,
+        position: { x: car.body.position.x, y: car.body.position.y, z: car.body.position.z },
+        velocity: { x: car.body.velocity.x, y: car.body.velocity.y, z: car.body.velocity.z },
+        wheelContacts: car.vehicle.wheelInfos.filter(wheel => wheel.isIn contact).length,
+        rearEngineForce: car.vehicle.wheelInfos.slice(2).map(wheel => wheel.engineForce),
+        canvas: { width: canvas.width, height: canvas.height },
+        renderer: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
+      })
+    })
+  });
+}
