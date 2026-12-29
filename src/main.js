@@ -106,7 +106,7 @@ if (import.meta.env.DEV || import.meta.env.MODE === 'production') {
         engineLoad: car.engineLoad,
         position: { x: car.body.position.x, y: car.body.position.y, z: car.body.position.z },
         velocity: { x: car.body.velocity.x, y: car.body.velocity.y, z: car.body.velocity.z },
-        wheelContacts: car.vehicle.wheelInfos.filter(wheel => wheel.isIn contact).length,
+        wheelContacts: car.vehicle.wheelInfos.filter(wheel => wheel.isInContact).length,
         rearEngineForce: car.vehicle.wheelInfos.slice(2).map(wheel => wheel.engineForce),
         canvas: { width: canvas.width, height: canvas.height },
         renderer: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
