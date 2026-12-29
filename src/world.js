@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
+import { createRoadSurfaceMaterial, createCoastalLandscape } from './world/landscape-assets.js';
 
 export function createWorld(scene, physics, mapDefinition) {
   if (!mapDefinition) throw new Error('World creation requires a validated map definition');
@@ -44,30 +45,10 @@ export function createWorld(scene, physics, mapDefinition) {
   fill.position.set(70, 42, 85);
   scene.add(fill);
 
-  // Deterministic procedural terrain albedo: layered soil, grass flecks and subtle rock breakup.
-  const terrainCanvas = document.createElement('canvas');
-  terrainCanvas.width = terrainCanvas.height = 512;
-  const terrainContext = terrainCanvas.getContext('2d');
-  terrainContext.fillStyle = '#777b62';
-  terrainContext.fillRect(0, 0, 512, 512);
-  let terrainSeed = 918273;
-  const terrainRandom = () => { terrainSeed = (terrainSeed * 1664525 + 1013904223) >>> 0; return terrainSeed / 4294967296; };
-  for (let i = 0; i < 19000; i++) {
-    const shade = Math.floor(terrainRandom() * 58);
-    terrainContext.fillStyle = terrainRandom() > 0.56 ? `rgba(37, ${62 + shade}, 39, 0.22)` : `rgba(190, ${164 + shade}, 112, 0.13)`;
-    const size = 1 + terrainRandom() * 5;
-    terrainContext.fillRect(terrainRandom() * 512, terrainRandom() * 512, size, size * (0.4 + terrainRandom()));
-  }
-  const terrainTexture = new THREE.CanvasTexture(terrainCanvas);
-  terrainTexture.wrapS = terrainTexture.wrapT = THREE.RepeatWrapping;
-  terrainTexture.repeat.set(42, 42);
-  terrainTexture.colorSpace = THREE.SRGBColorSpace;
-  const groundMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: terrainTexture, roughness: 1 });
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), groundMat);
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.19;
-  ground.receiveShadow = true;
-  scene.add(ground);
+  // Dedicated landscape asset pipeline: tessellated terrain, layered material response,
+  // instanced ground cover and sculpted mountain meshes. The collision slab remains
+  // intentionally separate so the visual heightfield cannot create invisible physics.
+  createCoastalLandscape(scene, roadConfig);
   // A finite-thickness slab gives RaycastVehicle a robust, two-sided ray target.
   // The rendered terrain top and physics surface both sit at y=-0.18.
   const floor = new CANNON.Body({
@@ -124,26 +105,8 @@ export function createWorld(scene, physics, mapDefinition) {
   beach.position.set(-57, -0.165, roadConfig.centerZ);
   scene.add(beach);
 
-  // Fine asphalt grain and aggregate variation, tiled along the road for a less synthetic surface.
-  const asphaltCanvas = document.createElement('canvas');
-  asphaltCanvas.width = asphaltCanvas.height = 512;
-  const asphaltContext = asphaltCanvas.getContext('2d');
-  asphaltContext.fillStyle = '#292e32';
-  asphaltContext.fillRect(0, 0, 512, 512);
-  let asphaltSeed = 271828;
-  const asphaltRandom = () => { asphaltSeed = (asphaltSeed * 1103515245 + 12345) & 0x7fffffff; return asphaltSeed / 0x7fffffff; };
-  for (let i = 0; i < 28000; i++) {
-    const value = Math.floor(80 + asphaltRandom() * 105);
-    asphaltContext.fillStyle = `rgba(${value}, ${value + 2}, ${value + 4}, ${0.08 + asphaltRandom() * 0.18})`;
-    const radius = 0.35 + asphaltRandom() * 1.6;
-    asphaltContext.fillRect(asphaltRandom() * 512, asphaltRandom() * 512, radius, radius);
-  }
-  const asphaltTexture = new THREE.CanvasTexture(asphaltCanvas);
-  asphaltTexture.wrapS = asphaltTexture.wrapT = THREE.RepeatWrapping;
-  asphaltTexture.repeat.set(3, Math.max(12, roadConfig.length / 24));
-  asphaltTexture.colorSpace = THREE.SRGBColorSpace;
-  asphaltTexture.anisotropy = 8;
-  const roadMat = new THREE.MeshStandardMaterial({ color: 0xc5c9ca, map: asphaltTexture, roughness: 0.94, metalness: 0.015 });
+  // High-frequency asphalt aggregate, tar repairs and fine crack detail.
+  const roadMat = createRoadSurfaceMaterial(roadConfig.length);
   const road = new THREE.Mesh(new THREE.PlaneGeometry(roadConfig.width, roadConfig.length), roadMat);
   road.rotation.x = -Math.PI / 2;
   road.position.set(roadConfig.centerX, -0.12, roadConfig.centerZ);
@@ -184,46 +147,7 @@ export function createWorld(scene, physics, mapDefinition) {
     }
   }
 
-  // Distant coastal ridges give the road a readable horizon and sense of scale.
-  // Layered cloud banks use instancing to add scale without hundreds of draw calls.
-  const cloudGeometry = new THREE.SphereGeometry(1, 12, 8);
-  const cloudMaterial = new THREE.MeshStandardMaterial({ color: 0xe5edf0, roughness: 1, transparent: true, opacity: 0.78, depthWrite: false });
-  const cloudInstances = new THREE.InstancedMesh(cloudGeometry, cloudMaterial, 210);
-  const cloudDummy = new THREE.Object3D();
-  for (let i = 0; i < 70; i++) {
-    const x = -330 + (i * 97 % 660);
-    const z = -i * 31 - 120;
-    const y = 72 + (i * 13 % 42);
-    const width = 8 + (i * 7 % 17);
-    for (let puff = 0; puff < 3; puff++) {
-      cloudDummy.position.set(x + (puff - 1) * width * 0.62, y + (puff === 1 ? 2 : 0), z + (puff % 2) * 5);
-      cloudDummy.scale.set(width * (puff === 1 ? 1.15 : 0.82), 3.5 + puff * 0.8, width * 0.62);
-      cloudDummy.updateMatrix();
-      cloudInstances.setMatrixAt(i * 3 + puff, cloudDummy.matrix);
-    }
-  }
-  cloudInstances.instanceMatrix.needsUpdate = true;
-  scene.add(cloudInstances);
-  const sunDisc = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial({ color: 0xffe6bd }));
-  sunDisc.position.set(-270, 155, -620);
-  scene.add(sunDisc);
-  const sunGlow = new THREE.PointLight(0xffd4a1, 85, 520, 2);
-  sunGlow.position.copy(sunDisc.position);
-  scene.add(sunGlow);
-
-  const ridgeMaterials = [0x697f7e, 0x718783, 0x84918a].map(color =>
-    new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true }));
-  for (let i = 0; i < 28; i++) {
-    const side = i % 2 ? 1 : -1;
-    const height = 18 + (i * 17 % 34);
-    const radius = 24 + (i * 11 % 28);
-    const ridge = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 7), ridgeMaterials[i % ridgeMaterials.length]);
-    ridge.position.set(side * (100 + (i * 23 % 120)), height * 0.43 - 0.2, -i * 42 - 35);
-    ridge.rotation.y = i * 0.71;
-    ridge.castShadow = true;
-    scene.add(ridge);
-  }
-
+  // The landscape module owns the sculpted ridgelines and mountain silhouettes.
   // Reused materials and geometries keep the denser roadside set inexpensive.
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x554333, roughness: 1 });
   const leafMats = [0x294c3b, 0x315b45, 0x3d654d].map(color =>
