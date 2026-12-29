@@ -10,7 +10,9 @@ test('real Chromium gameplay: render, accelerate, steer and brake', async ({ pag
   });
 
   await page.goto('/');
-  await expect(page.locator('#viewport')).toBeVisible();
+  const viewport = page.locator('#viewport');
+  await expect(viewport).toBeVisible();
+  await viewport.focus();
   await page.waitForFunction(() => Boolean(window.__SHINKAI_DIAGNOSTICS__));
   await page.waitForTimeout(1200);
 
@@ -18,36 +20,41 @@ test('real Chromium gameplay: render, accelerate, steer and brake', async ({ pag
   const initial = await read();
 
   await page.keyboard.down('w');
+  await expect.poll(async () => (await read()).input.throttle, { timeout: 3000 }).toBe(1);
   await page.waitForTimeout(4000);
+  const throttleHeld = await read();
   await page.keyboard.up('w');
-  const afterThrottle = await read();
+  await page.waitForTimeout(100);
 
   await page.keyboard.down('d');
+  await expect.poll(async () => (await read()).input.steer, { timeout: 3000 }).toBe(1);
   await page.waitForTimeout(900);
+  const steeringHeld = await read();
   await page.keyboard.up('d');
-  const afterSteering = await read();
 
   await page.keyboard.down('ArrowDown');
+  await expect.poll(async () => (await read()).input.brake, { timeout: 3000 }).toBe(1);
   await page.waitForTimeout(1300);
+  const brakeHeld = await read();
   await page.keyboard.up('ArrowDown');
-  const afterBrake = await read();
 
   await page.screenshot({ path: testInfo.outputPath('final-gameplay.png'), fullPage: true });
   await writeFile(testInfo.outputPath('telemetry.json'), JSON.stringify({
     browser: await page.evaluate(() => navigator.userAgent),
     initial,
-    afterThrottle,
-    afterSteering,
-    afterBrake,
+    throttleHeld,
+    steeringHeld,
+    brakeHeld,
     pageErrors,
     consoleErrors
   }, null, 2));
 
   expect(initial.canvas.width).toBeGreaterThan(0);
   expect(initial.canvas.height).toBeGreaterThan(0);
-  expect(afterThrottle.position.z).toBeLessThan(initial.position.z - 1);
-  expect(afterThrottle.speedKmh).toBeGreaterThan(5);
-  expect(afterSteering.steerInput).toBeGreaterThan(0);
-  expect(afterBrake.speedKmh).toBeLessThan(afterSteering.speedKmh);
+  expect(throttleHeld.engineLoad).toBe(1);
+  expect(throttleHeld.position.z).toBeLessThan(initial.position.z - 1);
+  expect(throttleHeld.speedKmh).toBeGreaterThan(5);
+  expect(steeringHeld.steerInput).toBeGreaterThan(0);
+  expect(brakeHeld.speedKmh).toBeLessThan(steeringHeld.speedKmh);
   expect(pageErrors, 'uncaught browser exceptions').toEqual([]);
 });

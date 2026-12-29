@@ -59,7 +59,7 @@ export class PlayerVehicle {
       this.vehicle.addWheel({
         chassisConnectionPointLocal: V(wheel.x, p.wheelMountY, wheel.z),
         directionLocal: V(0, -1, 0),
-        axleLocal: V(0, 0, 1),
+        axleLocal: V(-1, 0, 0),
         suspensionStiffness: front ? p.frontSuspensionStiffness : p.rearSuspensionStiffness,
         suspensionRestLength: front ? p.frontRestLength : p.rearRestLength,
         frictionSlip: front ? p.frontGrip : p.rearGrip,

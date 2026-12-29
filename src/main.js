@@ -8,7 +8,7 @@ import './style.css';
 
 const app = document.querySelector('#app');
 app.innerHTML = `
-  <canvas id="viewport" aria-label="SHINKAI driving world"></canvas>
+  <canvas id="viewport" tabindex="0" aria-label="SHINKAI driving world"></canvas>
   <header class="topbar"><div class="brand"><span class="brand-mark">S</span><div><strong>SHINKAI</strong><small>HYPERCAR // VEHICLE DYNAMICS</small></div></div><div class="status"><span class="live-dot"></span> PHYSICS ACTIVE</div></header>
   <section class="telemetry"><div><small>SPEED</small><strong id="speed">000</strong><em>KM/H</em></div><div><small>ENGINE</small><strong id="rpm">0900</strong><em>RPM</em></div><div><small>GEAR</small><strong id="gear">1</strong><em>DCT</em></div></section>
   <div class="hint">WASD / ARROWS TO DRIVE <span>Q / E SHIFT</span></div>
@@ -47,6 +47,7 @@ const clock = new THREE.Clock();
 let accumulator = 0;
 const fixedStep = 1 / 60;
 let lastShift = 0;
+let latestInput = { throttle: 0, brake: 0, steer: 0, handbrake: false, shiftUp: false, shiftDown: false };
 
 function resize() {
   camera.aspect = innerWidth / innerHeight;
@@ -71,6 +72,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   accumulator += dt;
   const input = controls.read();
+  latestInput = { ...input };
   if (input.shiftUp || input.shiftDown) lastShift = performance.now();
   while (accumulator >= fixedStep) {
     car.update(input, fixedStep);
@@ -103,9 +105,11 @@ if (import.meta.hot) import.meta.hot.dispose(() => { controls.dispose(); rendere
        gear: car.isReverse ? 'R' : car.gear,
        steerInput: car.steerInput,
        engineLoad: car.engineLoad,
+       input: { ...latestInput },
        position: { x: car.body.position.x, y: car.body.position.y, z: car.body.position.z },
        velocity: { x: car.body.velocity.x, y: car.body.velocity.y, z: car.body.velocity.z },
        wheelContacts: car.vehicle.wheelInfos.filter(wheel => wheel.isInContact).length,
+       wheels: car.vehicle.wheelInfos.map(wheel => ({ contact: wheel.isInContact, suspensionLength: wheel.suspensionLength, rayDistance: wheel.raycastResult.distance, hasGroundBody: Boolean(wheel.raycastResult.body), connection: { x: wheel.chassisConnectionPointWorld.x, y: wheel.chassisConnectionPointWorld.y, z: wheel.chassisConnectionPointWorld.z }, direction: { x: wheel.directionWorld.x, y: wheel.directionWorld.y, z: wheel.directionWorld.z } })),
        rearEngineForce: car.vehicle.wheelInfos.slice(2).map(wheel => wheel.engineForce),
        canvas: { width: canvas.width, height: canvas.height },
        renderer: { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
