@@ -1,6 +1,6 @@
 import * as CANNON from 'cannon-es';
 import * as THREE from 'three';
-import { clamp, longitudinalSpeed, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from './vehicle-math.js';
+import { clamp, longitudinalSpeed as longitudinalSpeedOf, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from './vehicle-math.js';
 
 const V = (x, y, z) => new CANNON.Vec3(x, y, z);
 
