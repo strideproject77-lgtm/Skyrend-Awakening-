@@ -38,17 +38,20 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouchDevice ? 1.65 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;\nrenderer.shadowMap.autoUpdate = true;\nrenderer.info.autoReset = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = true;
+renderer.info.autoReset = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;\nrenderer.setClearColor(0x91b5c5, 1);
+renderer.toneMappingExposure = 1.18;
+renderer.setClearColor(0x91b5c5, 1);
 
 const runtime = createGameRuntime();
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.1, 1800);
 const physics = new CANNON.World();
 const mapDefinition = runtime.maps.get('kanto-coastal-test');
-createWorld(scene, physics, mapDefinition);
+const worldVisuals = createWorld(scene, physics, mapDefinition);
 const selectedVehicle = runtime.vehicles.get(runtime.garage.getSelectedVehicleId());
 const car = new PlayerVehicle(physics, scene, selectedVehicle);
 const controls = createControls(app);
@@ -113,6 +116,7 @@ function frame() {
     accumulator -= fixedStep;
   }
   car.syncVisuals();
+  worldVisuals.update(clock.elapsedTime);
   updateCamera(dt);
   speedEl.textContent = String(Math.round(car.speedKmh)).padStart(3, '0');
   rpmEl.textContent = String(Math.round(car.rpm)).padStart(4, '0');

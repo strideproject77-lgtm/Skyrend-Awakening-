@@ -80,12 +80,37 @@ export function createWorld(scene, physics, mapDefinition) {
   physics.addBody(floor);
 
   // Open ocean on the left side of the coastal route with a narrow sandy verge.
+  const oceanMaterial = new THREE.MeshPhysicalMaterial({
+    color: 0x1c6578, roughness: 0.24, metalness: 0.12,
+    clearcoat: 0.9, clearcoatRoughness: 0.16
+  });
+  oceanMaterial.onBeforeCompile = shader => {
+    shader.uniforms.uOceanTime = { value: 0 };
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      '#include <common>\nuniform float uOceanTime;'
+    ).replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      float waveA = sin(position.x * 0.045 + uOceanTime * 0.72) * 0.12;
+      float waveB = sin(position.y * 0.031 - uOceanTime * 0.43) * 0.075;
+      float waveC = sin((position.x + position.y) * 0.018 + uOceanTime * 0.31) * 0.045;
+      transformed.z += waveA + waveB + waveC;`
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <common>',
+      '#include <common>\nuniform float uOceanTime;'
+    ).replace(
+      '#include <roughnessmap_fragment>',
+      `#include <roughnessmap_fragment>
+      float oceanGlint = pow(max(0.0, sin(vViewPosition.x * 0.17 + vViewPosition.y * 0.11 + uOceanTime * 0.8)), 20.0);
+      roughnessFactor = clamp(roughnessFactor - oceanGlint * 0.12, 0.12, 1.0);`
+    );
+    oceanMaterial.userData.shader = shader;
+  };
   const ocean = new THREE.Mesh(
-    new THREE.PlaneGeometry(300, roadConfig.length + 500),
-    new THREE.MeshPhysicalMaterial({
-      color: 0x1c6578, roughness: 0.24, metalness: 0.12,
-      clearcoat: 0.9, clearcoatRoughness: 0.16
-    })
+    new THREE.PlaneGeometry(300, roadConfig.length + 500, 96, 256),
+    oceanMaterial
   );
   ocean.rotation.x = -Math.PI / 2;
   ocean.position.set(-225, -0.155, roadConfig.centerZ);
