@@ -59,7 +59,7 @@ export class PlayerVehicle {
       this.vehicle.addWheel({
         chassisConnectionPointLocal: V(wheel.x, p.wheelMountY, wheel.z),
         directionLocal: V(0, -1, 0),
-        axleLocal: V(-1, 0, 0),
+        axleLocal: V(1, 0, 0),
         suspensionStiffness: front ? p.frontSuspensionStiffness : p.rearSuspensionStiffness,
         suspensionRestLength: front ? p.frontRestLength : p.rearRestLength,
         frictionSlip: front ? p.frontGrip : p.rearGrip,
@@ -290,9 +290,9 @@ export class PlayerVehicle {
     const rightTraction = this.tractionControl ? clamp(rightSlip + 0.16, 0.22, 1) : 1;
     const direction = this.isReverse ? -1 : 1;
     // Cannon-es computes wheel forward as contactNormal × wheelAxle.
-    // With a lateral -X axle and the contact normal +Y, the wheel-forward axis follows -Z.
-    this.vehicle.applyEngineForce(-perWheelForce * leftTraction * direction, 2);
-    this.vehicle.applyEngineForce(-perWheelForce * rightTraction * direction, 3);
+    // With local +X axle and world-up +Y, the forward axis is local -Z.
+    this.vehicle.applyEngineForce(perWheelForce * leftTraction * direction, 2);
+    this.vehicle.applyEngineForce(perWheelForce * rightTraction * direction, 3);
 
     const serviceBrake = this.isReverse ? 0 : clamp(input.brake, 0, 1) * engine.maxBrakeForce;
     const frontSkid = Math.min(this.vehicle.wheelInfos[0].skidInfo ?? 1, this.vehicle.wheelInfos[1].skidInfo ?? 1);
