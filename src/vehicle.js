@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { clamp, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from './vehicle-math.js';
 
 const V = (x, y, z) => new CANNON.Vec3(x, y, z);
-const DEG = Math.PI / 180;
 
 export class PlayerVehicle {
   constructor(world, scene, spec) {
@@ -19,6 +18,8 @@ export class PlayerVehicle {
     this.shiftLatch = false;
     this.shiftCut = 0;
     this.engineLoad = 0;
+    this.isReverse = false;
+    this.tractionControl = true;
 
     const p = spec.physics;
     const chassis = new CANNON.Body({
@@ -101,8 +102,6 @@ export class PlayerVehicle {
     const glass = this.material(v.glassColor, 0.62, 0.12, { transparent: true, opacity: 0.91 });
     const dark = this.material(0x090c10, 0.25, 0.58);
     const trim = this.material(0x252b32, 0.76, 0.28);
-    const alloy = this.material(v.wheelColor, 0.9, 0.22);
-    const brake = this.material(0x6f747a, 0.86, 0.3);
     const red = new THREE.MeshStandardMaterial({ color: 0xff182d, emissive: 0xb90019, emissiveIntensity: 1.4 });
     const white = new THREE.MeshStandardMaterial({ color: 0xd9f4ff, emissive: 0x8acfff, emissiveIntensity: 1.8 });
     const L = this.spec.physics.length;
@@ -219,8 +218,11 @@ export class PlayerVehicle {
 
     const steer = steeringForSpeed(input.steer, this.speedKmh, p.maxSteeringAngle, p.steeringFadeSpeed);
     this.steerInput = steer;
-    this.vehicle.setSteeringValue(steer, 0);
-    this.vehicle.setSteeringValue(steer, 1);
+    const turnRadius = p.wheelbase / Math.max(Math.tan(Math.abs(steer)), 0.001);
+    const innerAngle = Math.atan(p.wheelbase / Math.max(turnRadius - p.trackWidth * 0.5, 0.1));
+    const outerAngle = Math.atan(p.wheelbase / (turnRadius + p.trackWidth * 0.5));
+    this.vehicle.setSteeringValue(steer < 0 ? -innerAngle : outerAngle, 0);
+    this.vehicle.setSteeringValue(steer < 0 ? -outerAngle : innerAngle, 1);
 
     const ratio = engine.gearRatios[this.gear - 1];
     const coupledRpm = rpmFromSpeed(Math.abs(longitudinalSpeed) * 3.6, ratio, engine.finalDrive, p.wheelRadius, engine.idleRpm);
@@ -231,13 +233,16 @@ export class PlayerVehicle {
     const shiftFactor = this.shiftCut > 0 ? 0.18 : 1;
     const driveForce = torque * ratio * engine.finalDrive * engine.efficiency / p.wheelRadius * clamp(input.throttle, 0, 1) * limiter * shiftFactor;
     const perWheelForce = clamp(driveForce * 0.5, 0, engine.maxWheelForce);
-    const drivingBackwards = longitudinalSpeed < -0.8;
-    const reversing = input.throttle > 0 && drivingBackwards;
-    const signedForce = reversing ? -perWheelForce : perWheelForce;
-    this.vehicle.applyEngineForce(-signedForce, 2);
-    this.vehicle.applyEngineForce(-signedForce, 3);
+    this.isReverse = Boolean(input.throttle > 0.1 && input.brake > 0.5 && Math.abs(longitudinalSpeed) < 2.5);
+    const leftSlip = this.vehicle.wheelInfos[2].skidInfo ?? 1;
+    const rightSlip = this.vehicle.wheelInfos[3].skidInfo ?? 1;
+    const leftTraction = this.tractionControl ? clamp(leftSlip + 0.16, 0.22, 1) : 1;
+    const rightTraction = this.tractionControl ? clamp(rightSlip + 0.16, 0.22, 1) : 1;
+    const direction = this.isReverse ? -1 : 1;
+    this.vehicle.applyEngineForce(-perWheelForce * leftTraction * direction, 2);
+    this.vehicle.applyEngineForce(-perWheelForce * rightTraction * direction, 3);
 
-    const serviceBrake = clamp(input.brake, 0, 1) * engine.maxBrakeForce;
+    const serviceBrake = this.isReverse ? 0 : clamp(input.brake, 0, 1) * engine.maxBrakeForce;
     const frontBrake = serviceBrake * engine.frontBrakeBias;
     const rearBrake = serviceBrake * (1 - engine.frontBrakeBias);
     this.vehicle.setBrake(frontBrake, 0);

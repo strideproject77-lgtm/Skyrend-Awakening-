@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ENGINE, clamp, engineTorque, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from '../src/vehicle-math.js';
+import { ENGINE, ackermannSteering, clamp, engineTorque, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from '../src/vehicle-math.js';
 import aetherion from '../content/vehicles/aetherion-v12-rs.js';
 
 test('clamp constrains values to the supplied interval', () => {
@@ -42,4 +42,12 @@ test('Aetherion is configured as a rear-drive seven-speed V12 hypercar', () => {
   assert.equal(aetherion.powertrain.maxRpm, 8700);
   assert.ok(aetherion.physics.mass > 1400 && aetherion.physics.mass < 1700);
   assert.ok(aetherion.powertrain.torqueCurve.at(-1)[0] === aetherion.powertrain.maxRpm);
+});
+
+test('Ackermann steering gives the inner front wheel a greater angle', () => {
+  const right = ackermannSteering(0.3, 2.72, 1.72);
+  const left = ackermannSteering(-0.3, 2.72, 1.72);
+  assert.ok(right.right > right.left);
+  assert.ok(Math.abs(left.left) > Math.abs(left.right));
+  assert.ok(right.left > 0 && right.right > 0);
 });

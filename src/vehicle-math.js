@@ -26,6 +26,15 @@ export function steeringForSpeed(input, speedKmh, maxAngle = 0.52, fadeSpeed = 2
   return clamp(input, -1, 1) * maxAngle * speedFactor;
 }
 
+export function ackermannSteering(angle, wheelbase, trackWidth) {
+  const magnitude = Math.abs(clamp(angle, -Math.PI / 2 + 0.001, Math.PI / 2 - 0.001));
+  if (magnitude < 0.0001) return { left: 0, right: 0 };
+  const radius = wheelbase / Math.tan(magnitude);
+  const inner = Math.atan(wheelbase / Math.max(radius - trackWidth * 0.5, 0.1));
+  const outer = Math.atan(wheelbase / (radius + trackWidth * 0.5));
+  return angle < 0 ? { left: -inner, right: -outer } : { left: outer, right: inner };
+}
+
 export const ENGINE = Object.freeze({
   mass: 1540,
   wheelRadius: 0.355,

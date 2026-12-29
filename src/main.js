@@ -80,7 +80,7 @@ function frame() {
   updateCamera(dt);
   speedEl.textContent = String(Math.round(car.speedKmh)).padStart(3, '0');
   rpmEl.textContent = String(Math.round(car.rpm)).padStart(4, '0');
-  gearEl.textContent = String(car.gear);
+  gearEl.textContent = car.isReverse ? 'R' : String(car.gear);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
