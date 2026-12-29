@@ -6,11 +6,12 @@ export function rpmFromSpeed(speedKmh, gearRatio, finalDrive, wheelRadius, idle 
   return Math.max(idle, wheelRpm * gearRatio * finalDrive);
 }
 
-export function shiftGear(current, direction, gearCount = 6) {
+export function shiftGear(current, direction, gearCount = 7) {
   return clamp(current + Math.sign(direction), 1, gearCount);
 }
 
 export function torqueAtRpm(rpm, curve) {
+  if (!Array.isArray(curve) || curve.length === 0) throw new TypeError('A torque curve is required');
   if (rpm <= curve[0][0]) return curve[0][1];
   for (let i = 1; i < curve.length; i++) {
     const [r1, t1] = curve[i];
@@ -20,22 +21,21 @@ export function torqueAtRpm(rpm, curve) {
   return curve[curve.length - 1][1];
 }
 
-export function steeringForSpeed(input, speedKmh) {
-  const speedFactor = 1 - clamp(speedKmh / 220, 0, 0.72);
-  return clamp(input, -1, 1) * 0.52 * speedFactor;
+export function steeringForSpeed(input, speedKmh, maxAngle = 0.52, fadeSpeed = 220) {
+  const speedFactor = 1 - clamp(speedKmh / fadeSpeed, 0, 0.72);
+  return clamp(input, -1, 1) * maxAngle * speedFactor;
 }
 
 export const ENGINE = Object.freeze({
-  mass: 1320,
+  mass: 1540,
   wheelRadius: 0.355,
-  finalDrive: 3.9,
-  gearRatios: [3.1, 2.13, 1.48, 1.15, 0.92, 0.76],
-  reverseRatio: 2.9,
-  maxRpm: 7200,
-  torqueCurve: [[900, 145], [1800, 205], [3000, 255], [4400, 282], [5600, 275], [6800, 245], [7200, 210]]
+  finalDrive: 3.42,
+  gearRatios: [2.92, 2.05, 1.58, 1.27, 1.03, 0.86, 0.72],
+  maxRpm: 8700,
+  torqueCurve: [[950,390],[1800,475],[2800,555],[4000,625],[5200,675],[6500,710],[7600,690],[8700,620]]
 });
 
 export function engineTorque(rpm, throttle, gear, clutch = 1) {
   const ratio = ENGINE.gearRatios[clamp(gear - 1, 0, ENGINE.gearRatios.length - 1)];
-  return torqueAtRpm(rpm, ENGINE.torqueCurve) * clamp(throttle, 0, 1) * ratio * ENGINE.finalDrive * clutch;
+  return torqueAtRpm(rpm, ENGINE.torqueCurve) * clamp(throttle, 0, 1) * ratio * ENGINE.finalDrive * clamp(clutch, 0, 1);
 }

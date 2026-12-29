@@ -10,6 +10,6 @@ export function createGameRuntime() {
   const events=services.register('events',new EventBus());
   const vehicles=services.register('vehicles',new VehicleCatalog(vehicleDefinitions));
   const maps=services.register('maps',new MapCatalog(mapDefinitions));
-  const garage=services.register('garage',new GarageService({vehicleCatalog:vehicles,eventBus:events,initialVehicleIds:['kitsune-r']}));
+  const garage=services.register('garage',new GarageService({vehicleCatalog:vehicles,eventBus:events,initialVehicleIds:['aetherion-v12-rs']}));
   return Object.freeze({services,events,vehicles,maps,garage});
 }

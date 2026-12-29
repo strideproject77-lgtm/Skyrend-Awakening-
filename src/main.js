@@ -9,8 +9,8 @@ import './style.css';
 const app = document.querySelector('#app');
 app.innerHTML = `
   <canvas id="viewport" aria-label="SHINKAI driving world"></canvas>
-  <header class="topbar"><div class="brand"><span class="brand-mark">S</span><div><strong>SHINKAI</strong><small>OPEN ROAD // DRIVER TEST</small></div></div><div class="status"><span class="live-dot"></span> PHYSICS ACTIVE</div></header>
-  <section class="telemetry"><div><small>SPEED</small><strong id="speed">000</strong><em>KM/H</em></div><div><small>ENGINE</small><strong id="rpm">0900</strong><em>RPM</em></div><div><small>GEAR</small><strong id="gear">1</strong><em>MT</em></div></section>
+  <header class="topbar"><div class="brand"><span class="brand-mark">S</span><div><strong>SHINKAI</strong><small>HYPERCAR // VEHICLE DYNAMICS</small></div></div><div class="status"><span class="live-dot"></span> PHYSICS ACTIVE</div></header>
+  <section class="telemetry"><div><small>SPEED</small><strong id="speed">000</strong><em>KM/H</em></div><div><small>ENGINE</small><strong id="rpm">0900</strong><em>RPM</em></div><div><small>GEAR</small><strong id="gear">1</strong><em>DCT</em></div></section>
   <div class="hint">WASD / ARROWS TO DRIVE <span>Q / E SHIFT</span></div>
   <section class="mobile-controls" aria-label="Driving controls">
     <div class="steering"><button data-control="left" aria-label="Steer left">◀</button><button data-control="right" aria-label="Steer right">▶</button></div>

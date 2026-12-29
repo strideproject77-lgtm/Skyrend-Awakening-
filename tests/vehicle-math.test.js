@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ENGINE, clamp, engineTorque, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from '../src/vehicle-math.js';
+import aetherion from '../content/vehicles/aetherion-v12-rs.js';
 
 test('clamp constrains values to the supplied interval', () => {
   assert.equal(clamp(12, 0, 10), 10);
@@ -8,28 +9,37 @@ test('clamp constrains values to the supplied interval', () => {
   assert.equal(clamp(4, 0, 10), 4);
 });
 
-test('gear shifting stays within the six forward gears', () => {
-  assert.equal(shiftGear(1, -1), 1);
-  assert.equal(shiftGear(6, 1), 6);
-  assert.equal(shiftGear(3, 1), 4);
+test('seven-speed gear selection stays within valid forward gears', () => {
+  assert.equal(shiftGear(1, -1, 7), 1);
+  assert.equal(shiftGear(7, 1, 7), 7);
+  assert.equal(shiftGear(3, 1, 7), 4);
 });
 
-test('engine torque interpolates the configured torque curve', () => {
-  assert.equal(torqueAtRpm(900, ENGINE.torqueCurve), 145);
-  assert.equal(torqueAtRpm(3000, ENGINE.torqueCurve), 255);
-  assert.ok(torqueAtRpm(3900, ENGINE.torqueCurve) > 255);
+test('V12 torque curve interpolates through its peak', () => {
+  assert.equal(torqueAtRpm(950, ENGINE.torqueCurve), 390);
+  assert.equal(torqueAtRpm(6500, ENGINE.torqueCurve), 710);
+  assert.ok(torqueAtRpm(4000, ENGINE.torqueCurve) > 600);
 });
 
 test('RPM rises with road speed for a fixed gear', () => {
   assert.ok(rpmFromSpeed(100, 2, ENGINE.finalDrive, ENGINE.wheelRadius) > rpmFromSpeed(50, 2, ENGINE.finalDrive, ENGINE.wheelRadius));
 });
 
-test('steering authority reduces progressively at speed', () => {
-  assert.ok(steeringForSpeed(1, 120) < steeringForSpeed(1, 10));
-  assert.equal(steeringForSpeed(4, 0), 0.52);
+test('steering authority fades with speed and respects vehicle limits', () => {
+  assert.ok(steeringForSpeed(1, 120, 0.48, 245) < steeringForSpeed(1, 10, 0.48, 245));
+  assert.equal(steeringForSpeed(4, 0, 0.48, 245), 0.48);
+  assert.equal(steeringForSpeed(-4, 0, 0.48, 245), -0.48);
 });
 
 test('engine torque is throttle and clutch dependent', () => {
   assert.equal(engineTorque(3000, 0, 2), 0);
   assert.ok(engineTorque(3000, 1, 2) > engineTorque(3000, 0.5, 2));
+});
+
+test('Aetherion is configured as a rear-drive seven-speed V12 hypercar', () => {
+  assert.equal(aetherion.drivetrain, 'rwd');
+  assert.equal(aetherion.powertrain.gearRatios.length, 7);
+  assert.equal(aetherion.powertrain.maxRpm, 8700);
+  assert.ok(aetherion.physics.mass > 1400 && aetherion.physics.mass < 1700);
+  assert.ok(aetherion.powertrain.torqueCurve.at(-1)[0] === aetherion.powertrain.maxRpm);
 });

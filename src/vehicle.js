@@ -3,117 +3,263 @@ import * as THREE from 'three';
 import { clamp, rpmFromSpeed, shiftGear, steeringForSpeed, torqueAtRpm } from './vehicle-math.js';
 
 const V = (x, y, z) => new CANNON.Vec3(x, y, z);
+const DEG = Math.PI / 180;
 
 export class PlayerVehicle {
-  constructor(world, scene, vehicleDefinition) {
+  constructor(world, scene, spec) {
+    if (!spec?.physics || !spec?.powertrain || !spec?.visual) {
+      throw new Error('PlayerVehicle requires a complete validated vehicle definition');
+    }
     this.world = world;
+    this.spec = spec;
     this.gear = 1;
-    this.rpm = 900;
+    this.rpm = spec.powertrain.idleRpm;
     this.speedKmh = 0;
     this.steerInput = 0;
     this.shiftLatch = false;
-    if (!vehicleDefinition) throw new Error('PlayerVehicle requires a validated vehicle definition');
-    this.spec = vehicleDefinition;
-    const chassis = new CANNON.Body({ mass: this.spec.mass, material: new CANNON.Material('painted-metal'), linearDamping: 0.015, angularDamping: 0.28 });
-    chassis.addShape(new CANNON.Box(V(0.91, 0.34, 2.02)), V(0, 0.12, 0));
-    chassis.addShape(new CANNON.Box(V(0.76, 0.36, 0.92)), V(0, 0.68, -0.25));
-    chassis.position.set(0, 1.35, 8);
+    this.shiftCut = 0;
+    this.engineLoad = 0;
+
+    const p = spec.physics;
+    const chassis = new CANNON.Body({
+      mass: p.mass,
+      material: new CANNON.Material('supercar-chassis'),
+      linearDamping: p.linearDamping,
+      angularDamping: p.angularDamping
+    });
+    chassis.addShape(new CANNON.Box(V(p.width * 0.48, p.chassisHeight * 0.5, p.length * 0.43)), V(0, p.chassisCenterY, 0.02));
+    chassis.addShape(new CANNON.Box(V(p.width * 0.39, p.cabinHeight * 0.5, p.cabinLength * 0.5)), V(0, p.cabinCenterY, p.cabinCenterZ));
+    chassis.addShape(new CANNON.Box(V(p.width * 0.47, 0.10, 0.48)), V(0, p.chassisCenterY - 0.12, -p.length * 0.37));
+    chassis.addShape(new CANNON.Box(V(p.width * 0.47, 0.11, 0.48)), V(0, p.chassisCenterY - 0.11, p.length * 0.37));
+    chassis.position.set(0, p.spawnHeight, 8);
     chassis.allowSleep = false;
+    chassis.updateMassProperties();
     world.addBody(chassis);
     this.body = chassis;
-    this.vehicle = new CANNON.RaycastVehicle({ chassisBody: chassis, indexRightAxis: 0, indexUpAxis: 1, indexForwardAxis: 2 });
-    const wheelBase = [
-      { x: -0.91, z: -1.35, front: true },
-      { x: 0.91, z: -1.35, front: true },
-      { x: -0.91, z: 1.35, front: false },
-      { x: 0.91, z: 1.35, front: false }
-    ];
-    wheelBase.forEach(w => this.vehicle.addWheel({
-      chassisConnectionPointLocal: V(w.x, -0.12, w.z),
-      directionLocal: V(0, -1, 0), axleLocal: V(-1, 0, 0),
-      suspensionStiffness: 34, suspensionRestLength: 0.32,
-      frictionSlip: 4.8, dampingRelaxation: 2.4, dampingCompression: 4.6,
-      maxSuspensionForce: 100000, rollInfluence: 0.012,
-      radius: this.spec.wheelRadius, maxSuspensionTravel: 0.28,
-      customSlidingRotationalSpeed: -30, useCustomSlidingRotationalSpeed: true
-    }));
-    this.vehicle.addToWorld(world);
-    this.wheels = [];
-    this.mesh = this.createVisual(scene);
-    this.wheelMeshes = wheelBase.map(() => {
-      const wheel = new THREE.Group();
-      const tire = new THREE.Mesh(new THREE.CylinderGeometry(this.spec.wheelRadius, this.spec.wheelRadius, 0.24, 24), new THREE.MeshStandardMaterial({ color: 0x111318, roughness: 0.94 }));
-      tire.rotation.z = Math.PI / 2;
-      wheel.add(tire);
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.245, 20), new THREE.MeshStandardMaterial({ color: 0x9ca8b6, metalness: 0.82, roughness: 0.26 }));
-      hub.rotation.z = Math.PI / 2;
-      wheel.add(hub);
-      scene.add(wheel);
-      return wheel;
+
+    this.vehicle = new CANNON.RaycastVehicle({
+      chassisBody: chassis,
+      indexRightAxis: 0,
+      indexUpAxis: 1,
+      indexForwardAxis: 2
     });
+
+    const axle = p.wheelbase * 0.5;
+    const track = p.trackWidth * 0.5;
+    const wheelPositions = [
+      { x: -track, z: -axle, front: true },
+      { x: track, z: -axle, front: true },
+      { x: -track, z: axle, front: false },
+      { x: track, z: axle, front: false }
+    ];
+    wheelPositions.forEach((wheel, index) => {
+      const front = wheel.front;
+      this.vehicle.addWheel({
+        chassisConnectionPointLocal: V(wheel.x, p.wheelMountY, wheel.z),
+        directionLocal: V(0, -1, 0),
+        axleLocal: V(-1, 0, 0),
+        suspensionStiffness: front ? p.frontSuspensionStiffness : p.rearSuspensionStiffness,
+        suspensionRestLength: front ? p.frontRestLength : p.rearRestLength,
+        frictionSlip: front ? p.frontGrip : p.rearGrip,
+        dampingRelaxation: p.dampingRelaxation,
+        dampingCompression: p.dampingCompression,
+        maxSuspensionForce: p.maxSuspensionForce,
+        rollInfluence: front ? p.frontRollInfluence : p.rearRollInfluence,
+        radius: p.wheelRadius,
+        maxSuspensionTravel: p.maxSuspensionTravel,
+        customSlidingRotationalSpeed: -30,
+        useCustomSlidingRotationalSpeed: true,
+        isFrontWheel: front
+      });
+    });
+    this.vehicle.addToWorld(world);
+
+    this.mesh = this.createVisual(scene);
+    this.wheelMeshes = wheelPositions.map((wheel, index) => this.createWheel(scene, index));
+    this.scene = scene;
+  }
+
+  material(color, metalness = 0, roughness = 0.5, extra = {}) {
+    return new THREE.MeshStandardMaterial({ color, metalness, roughness, ...extra });
+  }
+
+  addMesh(parent, geometry, material, position, rotation = null) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(...position);
+    if (rotation) mesh.rotation.set(...rotation);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    parent.add(mesh);
+    return mesh;
   }
 
   createVisual(scene) {
+    const v = this.spec.visual;
     const car = new THREE.Group();
-    const paint = new THREE.MeshStandardMaterial({ color: 0xb82431, metalness: 0.72, roughness: 0.28 });
-    const glass = new THREE.MeshStandardMaterial({ color: 0x152a38, metalness: 0.45, roughness: 0.16 });
-    const dark = new THREE.MeshStandardMaterial({ color: 0x101216, roughness: 0.76 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 4.15), paint);
-    body.position.y = 0.38;
-    body.castShadow = true;
-    car.add(body);
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.67, 1.85), glass);
-    cabin.position.set(0, 0.94, -0.25);
-    cabin.castShadow = true;
-    car.add(cabin);
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.12, 0.85), paint);
-    hood.position.set(0, 0.69, -1.48);
-    car.add(hood);
-    const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.2, 0.16), dark);
-    bumper.position.set(0, 0.13, 2.08);
-    car.add(bumper);
-    for (const x of [-0.64, 0.64]) {
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.13, 0.04), new THREE.MeshBasicMaterial({ color: 0xe9f4ff }));
-      lamp.position.set(x, 0.48, -2.09);
-      car.add(lamp);
+    const paint = this.material(v.bodyColor, 0.78, 0.2, { clearcoat: 1, clearcoatRoughness: 0.12, metalness: 0.82 });
+    const carbon = this.material(v.carbonColor, 0.48, 0.34);
+    const glass = this.material(v.glassColor, 0.62, 0.12, { transparent: true, opacity: 0.91 });
+    const dark = this.material(0x090c10, 0.25, 0.58);
+    const trim = this.material(0x252b32, 0.76, 0.28);
+    const alloy = this.material(v.wheelColor, 0.9, 0.22);
+    const brake = this.material(0x6f747a, 0.86, 0.3);
+    const red = new THREE.MeshStandardMaterial({ color: 0xff182d, emissive: 0xb90019, emissiveIntensity: 1.4 });
+    const white = new THREE.MeshStandardMaterial({ color: 0xd9f4ff, emissive: 0x8acfff, emissiveIntensity: 1.8 });
+    const L = this.spec.physics.length;
+    const W = this.spec.physics.width;
+
+    // Low, wide carbon-fibre monocoque and sculpted wedge body.
+    this.addMesh(car, new THREE.BoxGeometry(W, 0.34, L * 0.91), paint, [0, 0.36, 0]);
+    this.addMesh(car, new THREE.BoxGeometry(W * 0.94, 0.18, 1.05), paint, [0, 0.49, -1.53]);
+    this.addMesh(car, new THREE.BoxGeometry(W * 0.96, 0.24, 0.92), paint, [0, 0.48, 1.62]);
+    this.addMesh(car, new THREE.BoxGeometry(W * 1.04, 0.075, L * 0.88), carbon, [0, 0.17, 0]);
+    this.addMesh(car, new THREE.BoxGeometry(W * 1.13, 0.075, 0.5), carbon, [0, 0.12, -2.17]);
+    this.addMesh(car, new THREE.BoxGeometry(W * 1.08, 0.13, 0.48), carbon, [0, 0.14, 2.14]);
+
+    // Front splitter, side aero blades and rear diffuser channels.
+    this.addMesh(car, new THREE.BoxGeometry(W * 1.12, 0.055, 0.42), carbon, [0, 0.13, -2.25]);
+    for (const side of [-1, 1]) {
+      this.addMesh(car, new THREE.BoxGeometry(0.12, 0.19, 2.8), carbon, [side * (W * 0.49), 0.23, 0.02]);
+      this.addMesh(car, new THREE.BoxGeometry(0.18, 0.22, 0.82), paint, [side * 0.77, 0.47, -1.48]);
+      this.addMesh(car, new THREE.BoxGeometry(0.2, 0.23, 0.92), paint, [side * 0.79, 0.48, 1.52]);
+      this.addMesh(car, new THREE.BoxGeometry(0.24, 0.16, 0.9), carbon, [side * 0.94, 0.29, 0.05]);
+      const mirror = this.addMesh(car, new THREE.SphereGeometry(0.12, 16, 12), paint, [side * 1.03, 0.83, -0.72]);
+      mirror.scale.set(1.35, 0.7, 1.1);
     }
+
+    // Teardrop canopy, windscreen and rear glass.
+    const canopy = this.addMesh(car, new THREE.SphereGeometry(1, 32, 20), glass, [0, 0.86, 0.02]);
+    canopy.scale.set(0.78, 0.48, 1.16);
+    const roof = this.addMesh(car, new THREE.SphereGeometry(1, 28, 16), paint, [0, 1.015, 0.16]);
+    roof.scale.set(0.69, 0.11, 0.67);
+    for (const side of [-1, 1]) {
+      this.addMesh(car, new THREE.BoxGeometry(0.045, 0.34, 1.38), carbon, [side * 0.73, 0.84, 0.08], [0, 0, side * -0.12]);
+    }
+    this.addMesh(car, new THREE.BoxGeometry(1.34, 0.035, 0.06), trim, [0, 0.79, -0.98], [-0.42, 0, 0]);
+    this.addMesh(car, new THREE.BoxGeometry(1.25, 0.03, 0.05), trim, [0, 0.78, 1.0], [0.35, 0, 0]);
+
+    // Front light signatures, rear light bar, grille and exhaust outlets.
+    for (const side of [-1, 1]) {
+      this.addMesh(car, new THREE.BoxGeometry(0.52, 0.075, 0.035), white, [side * 0.64, 0.49, -2.08], [0, side * -0.12, 0]);
+      this.addMesh(car, new THREE.BoxGeometry(0.54, 0.085, 0.04), red, [side * 0.62, 0.48, 2.08]);
+      this.addMesh(car, new THREE.CylinderGeometry(0.085, 0.085, 0.13, 16), trim, [side * 0.52, 0.29, 2.22], [Math.PI / 2, 0, 0]);
+    }
+    this.addMesh(car, new THREE.BoxGeometry(1.0, 0.13, 0.025), dark, [0, 0.28, -2.19]);
+    this.addMesh(car, new THREE.BoxGeometry(1.1, 0.08, 0.025), dark, [0, 0.29, 2.2]);
+
+    // Active rear wing with uprights and a broad carbon blade.
+    for (const side of [-1, 1]) {
+      this.addMesh(car, new THREE.BoxGeometry(0.07, 0.44, 0.08), carbon, [side * 0.72, 0.88, 1.83], [0.16, 0, 0]);
+    }
+    this.addMesh(car, new THREE.BoxGeometry(2.12, 0.11, 0.42), carbon, [0, 1.1, 1.84], [-0.035, 0, 0]);
+    this.addMesh(car, new THREE.BoxGeometry(1.8, 0.06, 0.08), paint, [0, 0.57, 1.75]);
+
+    // Cockpit hints visible through the tinted canopy.
+    const cockpit = new THREE.Group();
+    this.addMesh(cockpit, new THREE.BoxGeometry(0.9, 0.12, 0.48), dark, [0, 0.78, 0.12]);
+    for (const side of [-1, 1]) {
+      const seat = this.addMesh(cockpit, new THREE.BoxGeometry(0.34, 0.38, 0.38), dark, [side * 0.28, 0.77, 0.24]);
+      seat.rotation.x = -0.12;
+    }
+    this.addMesh(cockpit, new THREE.TorusGeometry(0.16, 0.025, 8, 20), trim, [0, 0.83, -0.34], [Math.PI / 2, 0, 0]);
+    car.add(cockpit);
+
+    car.traverse(object => {
+      if (object.isMesh) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
     scene.add(car);
     return car;
   }
 
-  update(input, dt) {
-    const speed = this.body.velocity.length() * 3.6;
-    this.speedKmh = speed;
-    if (input.shiftUp && !this.shiftLatch) this.gear = shiftGear(this.gear, 1, this.spec.gearRatios.length);
-    if (input.shiftDown && !this.shiftLatch) this.gear = shiftGear(this.gear, -1, this.spec.gearRatios.length);
-    this.shiftLatch = input.shiftUp || input.shiftDown;
-    this.steerInput = steeringForSpeed(input.steer, speed);
-    this.vehicle.setSteeringValue(this.steerInput, 0);
-    this.vehicle.setSteeringValue(this.steerInput, 1);
+  createWheel(scene, index) {
+    const group = new THREE.Group();
+    const p = this.spec.physics;
+    const tireMat = this.material(0x111317, 0, 0.91);
+    const sidewallMat = this.material(0x24282d, 0.08, 0.75);
+    const rimMat = this.material(this.spec.visual.wheelColor, 0.92, 0.2);
+    const discMat = this.material(0x8b9299, 0.88, 0.28);
+    const caliperMat = this.material(0xb52a24, 0.5, 0.3);
+    const tire = this.addMesh(group, new THREE.CylinderGeometry(p.wheelRadius, p.wheelRadius, p.tireWidth, 40, 1), tireMat, [0, 0, 0], [0, 0, Math.PI / 2]);
+    tire.castShadow = true;
+    this.addMesh(group, new THREE.CylinderGeometry(p.wheelRadius * 0.69, p.wheelRadius * 0.69, p.tireWidth * 1.015, 32), sidewallMat, [0, 0, 0], [0, 0, Math.PI / 2]);
+    this.addMesh(group, new THREE.CylinderGeometry(p.wheelRadius * 0.54, p.wheelRadius * 0.54, p.tireWidth * 1.04, 32), discMat, [0, 0, 0], [0, 0, Math.PI / 2]);
+    this.addMesh(group, new THREE.CylinderGeometry(p.wheelRadius * 0.49, p.wheelRadius * 0.49, p.tireWidth * 1.08, 24), rimMat, [0, 0, 0], [0, 0, Math.PI / 2]);
+    this.addMesh(group, new THREE.CylinderGeometry(p.wheelRadius * 0.13, p.wheelRadius * 0.13, p.tireWidth * 1.1, 20), trimMatFallback(), [0, 0, 0], [0, 0, Math.PI / 2]);
+    const spokeGeometry = new THREE.BoxGeometry(p.wheelRadius * 0.075, p.wheelRadius * 0.77, p.tireWidth * 1.1);
+    for (let i = 0; i < 10; i++) {
+      const angle = i * Math.PI / 5;
+      const spoke = this.addMesh(group, spokeGeometry, rimMat, [0, Math.sin(angle) * p.wheelRadius * 0.31, Math.cos(angle) * p.wheelRadius * 0.31]);
+      spoke.rotation.x = angle;
+    }
+    this.addMesh(group, new THREE.BoxGeometry(0.07, p.wheelRadius * 0.42, p.tireWidth * 0.7), caliperMat, [p.tireWidth * 0.34, p.wheelRadius * 0.27, -p.wheelRadius * 0.3]);
+    scene.add(group);
+    return group;
+  }
 
-    const forwardSpeed = this.body.velocity.dot(this.body.quaternion.vmult(V(0, 0, -1)));
-    const movingBackward = forwardSpeed < -0.5;
-    const gearRatio = this.spec.gearRatios[this.gear - 1];
-    const wheelRpm = rpmFromSpeed(speed, gearRatio, this.spec.finalDrive, this.spec.wheelRadius);
-    this.rpm = clamp(wheelRpm, 900, this.spec.maxRpm);
-    const torque = torqueAtRpm(this.rpm, this.spec.torqueCurve);
-    const engineForce = input.throttle * torque * gearRatio * this.spec.finalDrive / this.spec.wheelRadius;
-    const direction = movingBackward && input.throttle ? -1 : 1;
-    const driveForce = clamp(engineForce * direction, -9500, 9500);
-    this.vehicle.applyEngineForce(-driveForce, 2);
-    this.vehicle.applyEngineForce(-driveForce, 3);
-    const brakeForce = input.brake ? 4200 : 0;
-    for (let i = 0; i < 4; i++) this.vehicle.setBrake(brakeForce + (input.handbrake && i >= 2 ? 5600 : 0), i);
+  update(input, dt) {
+    const p = this.spec.physics;
+    const engine = this.spec.powertrain;
+    const forward = this.body.quaternion.vmult(V(0, 0, -1));
+    const longitudinalSpeed = this.body.velocity.dot(forward);
+    this.speedKmh = this.body.velocity.length() * 3.6;
+
+    if (input.shiftUp && !this.shiftLatch && this.gear < engine.gearRatios.length) {
+      this.gear = shiftGear(this.gear, 1, engine.gearRatios.length);
+      this.shiftCut = engine.shiftInterruption;
+    }
+    if (input.shiftDown && !this.shiftLatch && this.gear > 1) {
+      this.gear = shiftGear(this.gear, -1, engine.gearRatios.length);
+      this.shiftCut = engine.shiftInterruption;
+    }
+    this.shiftLatch = Boolean(input.shiftUp || input.shiftDown);
+    this.shiftCut = Math.max(0, this.shiftCut - dt);
+
+    const steer = steeringForSpeed(input.steer, this.speedKmh, p.maxSteeringAngle, p.steeringFadeSpeed);
+    this.steerInput = steer;
+    this.vehicle.setSteeringValue(steer, 0);
+    this.vehicle.setSteeringValue(steer, 1);
+
+    const ratio = engine.gearRatios[this.gear - 1];
+    const coupledRpm = rpmFromSpeed(Math.abs(longitudinalSpeed) * 3.6, ratio, engine.finalDrive, p.wheelRadius, engine.idleRpm);
+    const freeRevRpm = engine.idleRpm + input.throttle * (engine.maxRpm - engine.idleRpm) * 0.72;
+    this.rpm = clamp(Math.max(coupledRpm, freeRevRpm * (1 - clamp(Math.abs(longitudinalSpeed) / 18, 0, 0.88))), engine.idleRpm, engine.maxRpm);
+    const torque = torqueAtRpm(this.rpm, engine.torqueCurve);
+    const limiter = this.rpm >= engine.maxRpm - 80 ? 0.12 : 1;
+    const shiftFactor = this.shiftCut > 0 ? 0.18 : 1;
+    const driveForce = torque * ratio * engine.finalDrive * engine.efficiency / p.wheelRadius * clamp(input.throttle, 0, 1) * limiter * shiftFactor;
+    const perWheelForce = clamp(driveForce * 0.5, 0, engine.maxWheelForce);
+    const drivingBackwards = longitudinalSpeed < -0.8;
+    const reversing = input.throttle > 0 && drivingBackwards;
+    const signedForce = reversing ? -perWheelForce : perWheelForce;
+    this.vehicle.applyEngineForce(-signedForce, 2);
+    this.vehicle.applyEngineForce(-signedForce, 3);
+
+    const serviceBrake = clamp(input.brake, 0, 1) * engine.maxBrakeForce;
+    const frontBrake = serviceBrake * engine.frontBrakeBias;
+    const rearBrake = serviceBrake * (1 - engine.frontBrakeBias);
+    this.vehicle.setBrake(frontBrake, 0);
+    this.vehicle.setBrake(frontBrake, 1);
+    this.vehicle.setBrake(rearBrake + (input.handbrake ? engine.handbrakeForce : 0), 2);
+    this.vehicle.setBrake(rearBrake + (input.handbrake ? engine.handbrakeForce : 0), 3);
+
+    this.engineLoad = input.throttle;
     this.body.wakeUp();
-    this.vehicle.updateVehicle(this.world.dt || dt);
-    this.mesh.position.set(this.body.position.x, this.body.position.y - 0.48, this.body.position.z);
+    this.vehicle.updateVehicle(dt);
+    this.mesh.position.set(this.body.position.x, this.body.position.y - p.visualRideHeightOffset, this.body.position.z);
     this.mesh.quaternion.set(this.body.quaternion.x, this.body.quaternion.y, this.body.quaternion.z, this.body.quaternion.w);
-    this.vehicle.wheelInfos.forEach((wheel, i) => {
-      this.vehicle.updateWheelTransform(i);
-      const t = wheel.worldTransform;
-      const mesh = this.wheelMeshes[i];
-      mesh.position.set(t.position.x, t.position.y, t.position.z);
-      mesh.quaternion.set(t.quaternion.x, t.quaternion.y, t.quaternion.z, t.quaternion.w);
+    this.vehicle.wheelInfos.forEach((wheel, index) => {
+      this.vehicle.updateWheelTransform(index);
+      const transform = wheel.worldTransform;
+      const mesh = this.wheelMeshes[index];
+      mesh.position.set(transform.position.x, transform.position.y, transform.position.z);
+      mesh.quaternion.set(transform.quaternion.x, transform.quaternion.y, transform.quaternion.z, transform.quaternion.w);
     });
   }
+}
+
+function trimMatFallback() {
+  return new THREE.MeshStandardMaterial({ color: 0x11151b, metalness: 0.86, roughness: 0.24 });
 }
