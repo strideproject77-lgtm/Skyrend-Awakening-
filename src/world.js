@@ -54,10 +54,11 @@ export function createWorld(scene, physics, mapDefinition) {
   // The rendered terrain top and physics surface both sit at y=-0.18.
   const floor = new CANNON.Body({
     mass: 0,
-    shape: new CANNON.Box(new CANNON.Vec3(900, 0.1, 900)),
+    shape: new CANNON.Box(new CANNON.Vec3(470, 0.1, 900)),
     material: new CANNON.Material('asphalt')
   });
-  floor.position.y = -0.28;
+  // Land collision ends at x=-40. The ocean has no hidden ground collider beneath it.
+  floor.position.set(430, -0.28, 0);
   physics.addBody(floor);
 
   // Open ocean on the left side of the coastal route with a narrow sandy verge.
@@ -150,6 +151,9 @@ export function createWorld(scene, physics, mapDefinition) {
     trunk.position.set(x, 1.45 * scale, z);
     trunk.scale.setScalar(scale);
     scene.add(trunk);
+    const trunkCollider = new CANNON.Body({ mass: 0, shape: new CANNON.Cylinder(0.22 * scale, 0.22 * scale, 3.2 * scale, 8) });
+    trunkCollider.position.set(x, 1.45 * scale, z);
+    physics.addBody(trunkCollider);
     for (let layer = 0; layer < 3; layer++) {
       const crown = new THREE.Mesh(crownGeo, leafMats[(i + layer) % leafMats.length]);
       crown.position.set(x, (3.2 + layer * 1.05) * scale, z);
@@ -224,6 +228,19 @@ export function createWorld(scene, physics, mapDefinition) {
   postInstances.instanceMatrix.needsUpdate = true;
   railInstances.instanceMatrix.needsUpdate = true;
   scene.add(postInstances, railInstances);
+  // Instanced visuals need matching static bodies: Three.js meshes do not collide by themselves.
+  for (const side of [-1, 1]) {
+    for (let z = 12; z > roadConfig.centerZ - roadConfig.length / 2; z -= 9) {
+      const postBody = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(0.09, 0.46, 0.09)) });
+      postBody.position.set(side * 14.2, 0.32, z);
+      physics.addBody(postBody);
+    }
+    for (let z = 8; z > roadConfig.centerZ - roadConfig.length / 2; z -= 18) {
+      const railBody = new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(0.11, 0.09, 9)) });
+      railBody.position.set(side * 14.2, 0.76, z);
+      physics.addBody(railBody);
+    }
+  }
 
   const lampMat = new THREE.MeshStandardMaterial({ color: 0x343d43, metalness: 0.78, roughness: 0.3 });
   const lampGeo = new THREE.CylinderGeometry(0.07, 0.11, 6.4, 8);
@@ -239,6 +256,12 @@ export function createWorld(scene, physics, mapDefinition) {
   lampInstances.count = lampIndex;
   lampInstances.instanceMatrix.needsUpdate = true;
   scene.add(lampInstances);
+  for (let z = 4, index = 0; z > roadConfig.centerZ - roadConfig.length / 2; z -= 62, index++) {
+    const side = index % 2 ? 1 : -1;
+    const lampBody = new CANNON.Body({ mass: 0, shape: new CANNON.Cylinder(0.09, 0.13, 6.4, 8) });
+    lampBody.position.set(side * 18.5, 3.05, z);
+    physics.addBody(lampBody);
+  }
 
   return { sun };
 }

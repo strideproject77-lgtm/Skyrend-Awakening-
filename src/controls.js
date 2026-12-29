@@ -55,7 +55,9 @@ export function createControls(root) {
       const active = new Set([...Array.from(keys, code => keyMap[code]), ...pointers.values()]);
       state.throttle = Number(active.has('throttle'));
       state.brake = Number(active.has('brake'));
-      state.steer = Number(active.has('left')) * -1 + Number(active.has('right'));
+      // Screen-left and physical left input produce a positive steering command; the vehicle's
+      // wheel-angle convention is opposite to the UI's intuitive left/right labels.
+      state.steer = Number(active.has('left')) - Number(active.has('right'));
       state.handbrake = active.has('handbrake');
       state.shiftUp = active.has('shiftUp');
       state.shiftDown = active.has('shiftDown');

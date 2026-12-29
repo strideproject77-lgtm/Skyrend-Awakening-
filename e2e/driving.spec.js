@@ -63,7 +63,11 @@ test('real Chromium gameplay: render, accelerate, steer, brake and mobile gestur
   expect(throttleHeld.engineLoad).toBe(1);
   expect(throttleHeld.position.z).toBeLessThan(initial.position.z - 1);
   expect(throttleHeld.speedKmh).toBeGreaterThan(5);
-  expect(steeringHeld.steerInput).toBeGreaterThan(0);
+  expect(steeringHeld.steerInput).toBeLessThan(0);
+  await page.keyboard.down('a');
+  await expect.poll(async () => (await read()).input.steer, { timeout: 3000 }).toBe(1);
+  await expect.poll(async () => (await read()).steerInput, { timeout: 3000 }).toBeGreaterThan(0);
+  await page.keyboard.up('a');
   expect(brakeHeld.speedKmh).toBeLessThan(steeringHeld.speedKmh);
   expect(gestureChecks.selection).toBe('none');
   expect(gestureChecks.touchAction).toBe('none');
