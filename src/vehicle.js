@@ -59,7 +59,7 @@ export class PlayerVehicle {
       this.vehicle.addWheel({
         chassisConnectionPointLocal: V(wheel.x, p.wheelMountY, wheel.z),
         directionLocal: V(0, -1, 0),
-        axleLocal: V(-1, 0, 0),
+        axleLocal: V(0, 0, 1),
         suspensionStiffness: front ? p.frontSuspensionStiffness : p.rearSuspensionStiffness,
         suspensionRestLength: front ? p.frontRestLength : p.rearRestLength,
         frictionSlip: front ? p.frontGrip : p.rearGrip,
@@ -69,7 +69,7 @@ export class PlayerVehicle {
         rollInfluence: front ? p.frontRollInfluence : p.rearRollInfluence,
         radius: p.wheelRadius,
         maxSuspensionTravel: p.maxSuspensionTravel,
-        customSlidingRotationalSpeed: 30,
+        customSlidingRotationalSpeed: -30,
         useCustomSlidingRotationalSpeed: true,
         isFrontWheel: front
       });
@@ -241,10 +241,10 @@ export class PlayerVehicle {
     const leftTraction = this.tractionControl ? clamp(leftSlip + 0.16, 0.22, 1) : 1;
     const rightTraction = this.tractionControl ? clamp(rightSlip + 0.16, 0.22, 1) : 1;
     const direction = this.isReverse ? -1 : 1;
-    // With this chassis facing -Z, Cannon-es' wheel friction basis requires
-    // positive engine force for forward travel and negative force for reverse.
-    this.vehicle.applyEngineForce(perWheelForce * leftTraction * direction, 2);
-    this.vehicle.applyEngineForce(perWheelForce * rightTraction * direction, 3);
+    // Cannon-es computes wheel forward as contactNormal × wheelAxle.
+    // With axleLocal +Z, negative engine force propels this -Z-facing car.
+    this.vehicle.applyEngineForce(-perWheelForce * leftTraction * direction, 2);
+    this.vehicle.applyEngineForce(-perWheelForce * rightTraction * direction, 3);
 
     const serviceBrake = this.isReverse ? 0 : clamp(input.brake, 0, 1) * engine.maxBrakeForce;
     const frontSkid = Math.min(this.vehicle.wheelInfos[0].skidInfo ?? 1, this.vehicle.wheelInfos[1].skidInfo ?? 1);
