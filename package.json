@@ -13,8 +13,7 @@
     "ios:prepare": "cap add ios && cap sync ios"
   },
   "dependencies": {
-    "@capacitor/core": "^7.4.3",
-    "three": "^0.180.0"
+    "@capacitor/core": "^7.4.3"
   },
   "devDependencies": {
     "@capacitor/android": "^7.4.3",
