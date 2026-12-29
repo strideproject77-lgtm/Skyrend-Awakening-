@@ -1,0 +1,30 @@
+{
+  "name": "shinkai-automotive-simulator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --test",
+    "test:e2e": "playwright test",
+    "cap:sync": "cap sync",
+    "android:prepare": "cap add android && cap sync android",
+    "ios:prepare": "cap add ios && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.4.3",
+    "cannon-es": "^0.20.0",
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/cli": "^7.4.3",
+    "@capacitor/ios": "^7.4.3",
+    "@playwright/test": "^1.58.2",
+    "vite": "^6.3.5",
+    "typescript": "^5.9.3"
+  },
+  "engines": { "node": ">=22" }
+}
