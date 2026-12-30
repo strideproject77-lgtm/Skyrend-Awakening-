@@ -214,7 +214,7 @@ export class Game {
     const fwd = c.forward(new Vector3()), right = c.right(new Vector3());
     this.headlights.forEach((spot, i) => {
       const side = i === 0 ? -1 : 1;
-      const pos = c.position.clone().addScaledVector(right, side * spec_width(c) * 0.32).addScaledVector(fwd, spec_length(c) * 0.45).add(new Vector3(0, 0.1, 0));
+      const pos = c.position.clone().addScaledVector(right, side * c.spec.width * 0.32).addScaledVector(fwd, c.spec.length * 0.45).add(new Vector3(0, 0.1, 0));
       spot.position.copy(pos);
       spot.target.position.copy(pos).addScaledVector(fwd, 30).add(new Vector3(0, -2.5, 0));
       spot.intensity = on ? 260 : 0;
