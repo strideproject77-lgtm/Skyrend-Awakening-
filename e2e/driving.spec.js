@@ -1,78 +1,66 @@
 import { test, expect } from '@playwright/test';
-import { writeFile } from 'node:fs/promises';
 
-test('real Chromium gameplay: render, accelerate, steer, brake and mobile gesture guards', async ({ page }, testInfo) => {
-  const pageErrors = [];
-  const consoleErrors = [];
-  page.on('pageerror', error => pageErrors.push(error.message));
-  page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
-
+async function start(page) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => m.type() === 'error' && errors.push(m.text()));
   await page.goto('/');
-  const viewport = page.locator('#viewport');
-  await expect(viewport).toBeVisible();
-  await viewport.focus();
-  await page.waitForFunction(() => Boolean(window.__SHINKAI_DIAGNOSTICS__));
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() => window.__SHINKAI__, null, { timeout: 90_000 });
+  const read = () => page.evaluate(() => window.__SHINKAI__.snapshot());
+  return { errors, read };
+}
+const hold = async (page, key, until) => {
+  await page.keyboard.down(key);
+  await expect.poll(until, { timeout: 60_000 }).toBe(true);
+  await page.keyboard.up(key);
+};
 
-  const read = () => page.evaluate(() => window.__SHINKAI_DIAGNOSTICS__.snapshot());
-  const initial = await read();
+test('drive with the real keyboard: accelerate, steer both ways, brake, reverse', async ({ page }, info) => {
+  const { errors, read } = await start(page);
+  await page.click('[data-act="drive"]');
+  await hold(page, 'w', async () => (await read()).speedKmh > 40);
+  const straight = await read();
+  expect(straight.contacts).toBe(4);
+  await hold(page, 'd', async () => (await read()).heading < straight.heading - 0.04);
+  const right = await read();
+  await hold(page, 'a', async () => (await read()).heading > right.heading + 0.04);
+  await hold(page, 's', async () => (await read()).forwardSpeed < -2);
+  expect((await read()).reversing).toBe(true);
+  await page.screenshot({ path: info.outputPath('drive.png') });
+  expect(errors).toEqual([]);
+});
 
-  await page.keyboard.down('w');
-  await expect.poll(async () => (await read()).input.throttle, { timeout: 3000 }).toBe(1);
-  await page.waitForTimeout(4000);
-  const throttleHeld = await read();
-  await page.keyboard.up('w');
+test('garage, settings and a race start', async ({ page }, info) => {
+  const { errors, read } = await start(page);
+  await page.click('[data-act="open"][data-arg="garage"]');
+  await page.click('[data-act="tab"][data-arg="upgrades"]');
+  await page.click('[data-act="upgrade"][data-arg="engine"]');
+  expect((await read()).credits).toBeLessThan(40000);
+  await page.screenshot({ path: info.outputPath('garage.png') });
+  await page.click('[data-act="back"]');
+  await page.click('[data-act="open"][data-arg="events"]');
+  await page.click('[data-act="race"][data-arg="city-gp"]');
+  await expect.poll(async () => (await read()).race?.countdown < 0, { timeout: 90_000 }).toBe(true);
+  await hold(page, 'w', async () => (await read()).race.passed >= 1);
+  await expect.poll(async () => Math.max(...(await read()).race.rivals), { timeout: 90_000 }).toBeGreaterThan(0);
+  await page.screenshot({ path: info.outputPath('race.png') });
+  expect(errors).toEqual([]);
+});
 
-  await page.keyboard.down('d');
-  await expect.poll(async () => (await read()).input.steer, { timeout: 3000 }).toBe(1);
-  await page.waitForTimeout(900);
-  const steeringHeld = await read();
-  await page.keyboard.up('d');
-
-  await page.keyboard.down('ArrowDown');
-  await expect.poll(async () => (await read()).input.brake, { timeout: 3000 }).toBe(1);
-  await page.waitForTimeout(1300);
-  const brakeHeld = await read();
-  await page.keyboard.up('ArrowDown');
-
-  const cameraButton = page.locator('.camera-toggle');
-  await cameraButton.click();
-  await expect.poll(async () => (await read()).cameraMode).toBe('hood');
-  await cameraButton.click();
-  await expect.poll(async () => (await read()).cameraMode).toBe('chase');
-
-  const gestureChecks = await page.evaluate(() => {
-    const canvas = document.querySelector('#viewport');
-    const button = document.querySelector('[data-control="throttle"]');
-    const selection = getComputedStyle(document.body).userSelect;
-    const touchAction = getComputedStyle(canvas).touchAction;
-    const event = new MouseEvent('dblclick', { bubbles: true, cancelable: true });
-    document.dispatchEvent(event);
-    return { selection, touchAction, doubleClickPrevented: event.defaultPrevented, buttonTouchAction: getComputedStyle(button).touchAction };
+test.describe('phone', () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
+  test('touch controls move the car', async ({ page }, info) => {
+    const { errors, read } = await start(page);
+    await page.tap('[data-act="drive"]');
+    const gas = page.locator('[data-hold="throttle"]');
+    await expect(gas).toBeVisible();
+    // Real touch input through the browser, not a synthetic DOM event.
+    const box = await gas.boundingBox();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+    await expect.poll(async () => (await read()).speedKmh, { timeout: 60_000 }).toBeGreaterThan(20);
+    await page.screenshot({ path: info.outputPath('phone.png') });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    expect(errors).toEqual([]);
   });
-
-  await page.screenshot({ path: testInfo.outputPath('final-gameplay.png'), fullPage: true });
-  await writeFile(testInfo.outputPath('telemetry.json'), JSON.stringify({
-    browser: await page.evaluate(() => navigator.userAgent),
-    initial, throttleHeld, steeringHeld, brakeHeld, gestureChecks, pageErrors, consoleErrors
-  }, null, 2));
-
-  expect(initial.canvas.width).toBeGreaterThan(0);
-  expect(initial.canvas.height).toBeGreaterThan(0);
-  expect(throttleHeld.input.throttle).toBe(1);
-  expect(throttleHeld.engineLoad).toBe(1);
-  expect(throttleHeld.position.z).toBeLessThan(initial.position.z - 1);
-  expect(throttleHeld.speedKmh).toBeGreaterThan(5);
-  expect(steeringHeld.steerInput).toBeLessThan(0);
-  await page.keyboard.down('a');
-  await expect.poll(async () => (await read()).input.steer, { timeout: 3000 }).toBe(1);
-  await expect.poll(async () => (await read()).steerInput, { timeout: 3000 }).toBeGreaterThan(0);
-  await page.keyboard.up('a');
-  expect(brakeHeld.speedKmh).toBeLessThan(steeringHeld.speedKmh);
-  expect(gestureChecks.selection).toBe('none');
-  expect(gestureChecks.touchAction).toBe('none');
-  expect(gestureChecks.doubleClickPrevented).toBe(true);
-  expect(gestureChecks.buttonTouchAction).toBe('none');
-  expect(pageErrors, 'uncaught browser exceptions').toEqual([]);
-  expect(consoleErrors, 'browser console errors').toEqual([]);
 });

@@ -1,27 +1,12 @@
-# SHINKAI Engineering Architecture
+# Architecture
 
-SHINKAI uses four strict boundaries: engine technology, gameplay rules, content data/assets, and presentation. Engine code must not contain individual car IDs or map names. Gameplay systems consume engine capabilities and publish domain events. Content definitions are validated before runtime registration. UI reads gameplay services and never owns simulation rules.
+| Folder | Responsibility |
+|---|---|
+| `src/core` | Vector, quaternion, matrix and noise helpers |
+| `src/gfx` | WebGL2 renderer, shaders, mesh builder, particles and tyre marks |
+| `src/world` | Map layout, heightfield and roads, scenery, colliders, chunk streaming |
+| `src/vehicle` | Car data, physics, procedural car models |
+| `src/game` | Input, races and AI, save and economy, weather and time |
+| `src/ui`, `src/audio` | HUD and menus; synthesised sound |
 
-## Extension points
-
-| Feature | Add here | Registration point |
-|---|---|---|
-| New car | `content/vehicles/<id>.js` | `content/vehicles/index.js` |
-| Vehicle simulation | `src/game/vehicles/` | Vehicle runtime |
-| Garage ownership/upgrades | `src/game/garage/` | Garage service/events |
-| New map/region | `content/maps/`, later `world/regions/` | `MapCatalog` |
-| Map rendering/streaming | `src/world/`, later `engine/streaming/` | World runtime |
-| HUD/menu | `ui/` | Gameplay services/events |
-
-## Rules
-- No per-car or per-map conditionals in the main loop.
-- Stable kebab-case IDs; display names are not identifiers.
-- Validate all content before runtime registration.
-- Simulation state is authoritative; UI state is derived.
-- Physics uses a fixed timestep; rendering never owns simulation time.
-- Multiplayer must replicate authoritative simulation state, not UI events.
-- Every registry/service/simulation contract gets tests.
-- Large assets use a versioned asset pipeline, not embedded JS.
-
-## Current maturity
-This is a modular foundation, not a completed AAA engine. Advanced physics, asset streaming, world partitioning, multiplayer authority, persistence, telemetry and production content pipelines remain to be engineered and verified.
+Rules: physics runs at a fixed 240 Hz; rendering and physics read the same triangulated heightfield; world placement is deterministic; a new car is one entry in `src/vehicle/specs.js`; a new road is one entry in `src/world/layout.js`.
