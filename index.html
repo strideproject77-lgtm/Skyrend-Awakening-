@@ -3,14 +3,73 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#080d14">
+  <meta name="theme-color" content="#0b1118">
   <meta name="description" content="SHINKAI — open-world driving and racing.">
   <title>SHINKAI — Open-World Driving</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
-  <div id="app"></div>
-  <script type="module" src="./src/main.js"></script>
+  <div id="app">
+    <canvas id="view"></canvas>
+
+    <div id="hud" hidden>
+      <div id="minimap-wrap"><canvas id="minimap" width="180" height="180"></canvas></div>
+      <div id="top-right">
+        <div id="clock">00:00</div>
+        <div id="car-name"></div>
+      </div>
+      <div id="speedo">
+        <div id="rpm-bar"><div id="rpm-fill"></div></div>
+        <div id="speed-row"><span id="speed">0</span><span id="unit">KM/H</span></div>
+        <div id="gear-row"><span id="gear">1</span><span id="rpm-text">900</span></div>
+      </div>
+      <div id="drift"></div>
+      <div id="toast"></div>
+      <div id="stats" hidden></div>
+      <div id="hint">WASD drive · Space handbrake · C camera · R reset · M map · Esc menu · F3 stats</div>
+    </div>
+
+    <div id="touch" hidden>
+      <div id="touch-wheel"><div class="wheel-grip"></div></div>
+      <div id="touch-pedals">
+        <button data-hold="handbrake" aria-label="Handbrake">HB</button>
+        <button data-hold="brake" aria-label="Brake">−</button>
+        <button data-hold="throttle" aria-label="Throttle">+</button>
+      </div>
+    </div>
+
+    <div id="title" class="screen">
+      <div class="panel">
+        <h1>SHINKAI</h1>
+        <p class="tagline">Open-world driving</p>
+        <p class="car-line" id="title-car"></p>
+        <button class="primary" data-act="drive">Drive</button>
+        <p class="small">Enter or tap to start · WASD / arrows · gamepad supported</p>
+      </div>
+    </div>
+
+    <div id="pause" class="screen" hidden>
+      <div class="panel">
+        <h2>Paused</h2>
+        <button class="primary" data-act="resume">Resume</button>
+        <button data-act="camera">Camera</button>
+        <button data-act="reset">Reset car</button>
+        <div class="row">
+          <span>Quality</span>
+          <button data-act="quality" data-arg="auto">Auto</button>
+          <button data-act="quality" data-arg="low">Low</button>
+          <button data-act="quality" data-arg="medium">Medium</button>
+          <button data-act="quality" data-arg="high">High</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="loading">
+      <h1>SHINKAI</h1>
+      <div class="bar"><div id="loading-fill"></div></div>
+      <p id="loading-text">Loading…</p>
+    </div>
+  </div>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>

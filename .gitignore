@@ -5,3 +5,8 @@ ios/
 build/
 .DS_Store
 *.xcuserstate
+public/assets/
+public/basis/
+test-results/
+playwright-report/
+.vite/

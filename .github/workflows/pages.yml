@@ -13,11 +13,19 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Cache Blender and generated assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/shinkai/blender
+            public/assets
+          key: assets-${{ runner.os }}-${{ hashFiles('scripts/carlib.py', 'scripts/build-cars.mjs', 'scripts/fetch-textures.mjs', 'scripts/blender.sh', 'src/vehicle/cars/*.json') }}
       - run: npm install
       - run: npm test
       - run: npm run build
@@ -25,12 +33,4 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v4

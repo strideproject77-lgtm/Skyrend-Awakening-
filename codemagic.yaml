@@ -15,7 +15,7 @@ workflows:
         script: |
           npm install
           npm test
-          npm run build
+          npm run build -- --mode capacitor
       - name: Generate and sync iOS project
         script: |
           npx cap add ios

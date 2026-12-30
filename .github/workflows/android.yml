@@ -4,6 +4,7 @@ on:
 jobs:
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,8 +23,15 @@ jobs:
           yes | "$SDKMANAGER" --licenses
           "$SDKMANAGER" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - run: npm install
+      - name: Cache Blender and generated assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/shinkai/blender
+            public/assets
+          key: assets-${{ runner.os }}-${{ hashFiles('scripts/carlib.py', 'scripts/build-cars.mjs', 'scripts/fetch-textures.mjs', 'scripts/blender.sh', 'src/vehicle/cars/*.json') }}
       - run: npm test
-      - run: npm run build
+      - run: npm run build -- --mode capacitor
       - run: npx cap add android
       - run: npx cap sync android
       - run: chmod +x android/gradlew

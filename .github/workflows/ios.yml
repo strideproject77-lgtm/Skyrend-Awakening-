@@ -4,14 +4,22 @@ on:
 jobs:
   ios-device-compile:
     runs-on: macos-15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install
+      - name: Cache Blender and generated assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/shinkai/blender
+            public/assets
+          key: assets-${{ runner.os }}-${{ hashFiles('scripts/carlib.py', 'scripts/build-cars.mjs', 'scripts/fetch-textures.mjs', 'scripts/blender.sh', 'src/vehicle/cars/*.json') }}
       - run: npm test
-      - run: npm run build
+      - run: npm run build -- --mode capacitor
       - run: npx cap add ios
       - run: npx cap sync ios
       - run: xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build

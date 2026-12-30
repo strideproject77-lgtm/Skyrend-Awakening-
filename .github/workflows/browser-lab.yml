@@ -16,13 +16,20 @@ jobs:
   chromium-gameplay:
     name: Chromium gameplay and physics
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install
+      - name: Cache Blender and generated assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/shinkai/blender
+            public/assets
+          key: assets-${{ runner.os }}-${{ hashFiles('scripts/carlib.py', 'scripts/build-cars.mjs', 'scripts/fetch-textures.mjs', 'scripts/blender.sh', 'src/vehicle/cars/*.json') }}
       - run: npx playwright install --with-deps chromium
       - name: Run real browser driving scenario
         run: npm run test:e2e
