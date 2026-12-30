@@ -11,12 +11,32 @@ const CHUNK = CHUNK_CELLS * CELL;
 const PROP_GROUPS = { pine: 'pineFar', broadleaf: 'broadleafFar', palm: 'palmFar' };
 
 export class World {
+  // Built in stages so the page can repaint and show progress between them.
+  static async create(renderer, progress) {
+    const world = new World(renderer);
+    await progress('Shaping the terrain', 5);
+    world.terrain = new Terrain();
+    await progress('Planting forests', 40);
+    world.plant();
+    await progress('Raising the city', 60);
+    world.construct();
+    await progress('Laying roads', 75);
+    world.roadItems = world.buildRoadMeshes();
+    world.water = renderer.mesh(world.buildWater());
+    return world;
+  }
+
   constructor(renderer) {
     this.renderer = renderer;
-    this.terrain = new Terrain();
+    this.chunks = new Map();
+    this.propCentre = null;
+    this.grassCentre = null;
+  }
+
+  plant() {
+    const renderer = this.renderer;
     const { props, colliders, cones } = placeScenery(this.terrain);
     this.colliders = colliders;
-    this.chunks = new Map();
     this.cones = cones.map(([x, z]) => ({ x, y: this.terrain.height(x, z), z, vx: 0, vy: 0, vz: 0, yaw: 0, tip: 0, live: false }));
 
     // Props are bucketed by chunk so the instance buffers can be rebuilt cheaply.
@@ -36,15 +56,15 @@ export class World {
       this.protoMesh[name] = renderer.mesh(data);
       renderer.setInstances(this.protoMesh[name], new Float32Array(0));
     }
+  }
+
+  construct() {
+    const renderer = this.renderer, colliders = this.colliders;
     this.cityBlocks = buildCity(this.terrain, colliders).map(b => ({ mesh: renderer.mesh(b.data), bounds: b.bounds }));
     const landmarks = buildLandmarks(this.terrain, colliders);
     this.landmarkItem = { mesh: renderer.mesh(landmarks.data) };
     this.turbines = landmarks.turbines;
     this.rotorMesh = renderer.mesh(landmarks.rotor);
-    this.roadItems = this.buildRoadMeshes();
-    this.water = renderer.mesh(this.buildWater());
-    this.propCentre = null;
-    this.grassCentre = null;
   }
 
   key(i, j) { return i * 1000 + j; }

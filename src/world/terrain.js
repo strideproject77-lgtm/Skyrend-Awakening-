@@ -27,10 +27,20 @@ export function segmentDistance(px, pz, a, b) {
 }
 
 export const coastLine = z => -1360 + (fbm(z * 0.0022, 3.7, 3, 5) - 0.5) * 260 - 90 * smoothstep(900, 1200, z) * (1 - smoothstep(1250, 1500, z));
+const distanceSquared = (px, pz, ax, az, bx, bz) => {
+  const dx = bx - ax, dz = bz - az;
+  let t = ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1);
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const ex = px - ax - dx * t, ez = pz - az - dz * t;
+  return ex * ex + ez * ez;
+};
+const RIVER_BOUNDS = RIVER.reduce((b, [x, z]) => [Math.min(b[0], x - 90), Math.max(b[1], x + 90), Math.min(b[2], z - 90), Math.max(b[3], z + 90)], [1e9, -1e9, 1e9, -1e9]);
+// Exact within 90 m of the river; "far away" (1e9) anywhere else.
 export const riverDistance = (x, z) => {
-  let best = 1e9;
-  for (let i = 0; i < RIVER.length - 1; i++) best = Math.min(best, segmentDistance(x, z, RIVER[i], RIVER[i + 1])[0]);
-  return best;
+  if (x < RIVER_BOUNDS[0] || x > RIVER_BOUNDS[1] || z < RIVER_BOUNDS[2] || z > RIVER_BOUNDS[3]) return 1e9;
+  let best = 1e18;
+  for (let i = 0; i < RIVER.length - 1; i++) best = Math.min(best, distanceSquared(x, z, RIVER[i][0], RIVER[i][1], RIVER[i + 1][0], RIVER[i + 1][1]));
+  return Math.sqrt(best);
 };
 
 function naturalHeight(x, z) {
@@ -62,11 +72,23 @@ export class Terrain {
     this.heights = new Float32Array(SIZE * SIZE);
     this.surface = new Uint8Array(SIZE * SIZE);
     this.roadDistance = new Float32Array(SIZE * SIZE).fill(1e9);
-    for (let j = 0; j < SIZE; j++) for (let i = 0; i < SIZE; i++) this.heights[j * SIZE + i] = naturalHeight(i * CELL - HALF, j * CELL - HALF);
+    const H = this.heights;
+    for (let j = 0; j < SIZE; j += 2) for (let i = 0; i < SIZE; i += 2) H[j * SIZE + i] = naturalHeight(i * CELL - HALF, j * CELL - HALF);
+    for (let j = 0; j < SIZE; j += 2) for (let i = 1; i < SIZE; i += 2) H[j * SIZE + i] = (H[j * SIZE + i - 1] + H[j * SIZE + i + 1]) / 2;
+    for (let j = 1; j < SIZE; j += 2) for (let i = 0; i < SIZE; i++) H[j * SIZE + i] = (H[(j - 1) * SIZE + i] + H[(j + 1) * SIZE + i]) / 2;
     this.bridges = [];
     this.roads = [];
     this.buildRoads();
-    this.bridgeBounds = this.bridges.reduce((b, s) => [Math.min(b[0], s.a[0] - 20), Math.max(b[1], s.a[0] + 20), Math.min(b[2], s.a[1] - 20), Math.max(b[3], s.a[1] + 20)], [1e9, -1e9, 1e9, -1e9]);
+    this.bridgeCells = new Map();
+    for (const s of this.bridges) {
+      const reach = s.half + 1;
+      for (let i = Math.floor((Math.min(s.a[0], s.b[0]) - reach) / 32); i <= Math.floor((Math.max(s.a[0], s.b[0]) + reach) / 32); i++)
+        for (let j = Math.floor((Math.min(s.a[1], s.b[1]) - reach) / 32); j <= Math.floor((Math.max(s.a[1], s.b[1]) + reach) / 32); j++) {
+          const k = i * 4096 + j;
+          if (!this.bridgeCells.has(k)) this.bridgeCells.set(k, []);
+          this.bridgeCells.get(k).push(s);
+        }
+    }
     this.classify();
   }
 
@@ -109,8 +131,11 @@ export class Terrain {
         const i0 = Math.max(0, Math.floor((Math.min(a[0], b[0]) - reach + HALF) / CELL)), i1 = Math.min(SIZE - 1, Math.ceil((Math.max(a[0], b[0]) + reach + HALF) / CELL));
         const j0 = Math.max(0, Math.floor((Math.min(a[1], b[1]) - reach + HALF) / CELL)), j1 = Math.min(SIZE - 1, Math.ceil((Math.max(a[1], b[1]) + reach + HALF) / CELL));
         for (let j = j0; j <= j1; j++) for (let ii = i0; ii <= i1; ii++) {
-          const [d, t] = segmentDistance(ii * CELL - HALF, j * CELL - HALF, a, b);
-          const k = j * SIZE + ii, edge = d - half;
+          const k = j * SIZE + ii, px = ii * CELL - HALF, pz = j * CELL - HALF;
+          const dx = b[0] - a[0], dz = b[1] - a[1];
+          let t = ((px - a[0]) * dx + (pz - a[1]) * dz) / (dx * dx + dz * dz || 1);
+          t = t < 0 ? 0 : t > 1 ? 1 : t;
+          const edge = Math.sqrt(distanceSquared(px, pz, a[0], a[1], b[0], b[1])) - half;
           if (edge < blend[k]) { blend[k] = edge; roadHeight[k] = lerp(ya, yb, t); }
           if (edge < this.roadDistance[k]) { this.roadDistance[k] = edge; this.surface[k] = def.type === 'dirt' ? SURFACE.DIRT : SURFACE.ASPHALT; }
         }
@@ -150,9 +175,9 @@ export class Terrain {
   }
 
   bridgeAt(x, z) {
-    const bb = this.bridgeBounds;
-    if (!bb || x < bb[0] || x > bb[1] || z < bb[2] || z > bb[3]) return null;
-    for (const b of this.bridges) {
+    const near = this.bridgeCells?.get(Math.floor(x / 32) * 4096 + Math.floor(z / 32));
+    if (!near) return null;
+    for (const b of near) {
       const [d, t] = segmentDistance(x, z, b.a, b.b);
       if (d <= b.half) return lerp(b.ya, b.yb, t);
     }

@@ -19,6 +19,14 @@ const STEP = 1 / 240;
 const CAMERAS = ['Chase', 'Far chase', 'Cockpit', 'Bumper', 'Cinematic'];
 
 class Game {
+  static async create(root, progress) {
+    const game = new Game(root);
+    game.world = await World.create(game.renderer, progress);
+    await progress('Starting the engine', 90);
+    game.start(root);
+    return game;
+  }
+
   constructor(root) {
     this.storage = (() => { try { return window.localStorage; } catch { return null; } })();
     this.profile = loadProfile(this.storage);
@@ -28,7 +36,9 @@ class Game {
     document.body.classList.toggle('touch-device', this.touch);
     this.autoQuality = this.touch ? 'low' : 'medium';
     this.applyQuality();
-    this.world = new World(this.renderer);
+  }
+
+  start(root) {
     this.terrain = this.world.terrain;
     this.mapImage = renderMapImage(this.terrain);
     this.environment = new Environment();
@@ -457,21 +467,21 @@ function boot() {
     el.querySelector('p').textContent = `Something went wrong: ${error?.message ?? error}`;
     el.querySelector('button').addEventListener('click', () => location.reload());
   };
-  // Let the loading screen paint before the synchronous world build.
-  setTimeout(() => {
-    try {
-      const game = new Game(root);
-      let failed = false;
-      const loop = now => {
-        if (failed) return;
-        try { game.frame(now); requestAnimationFrame(loop); } catch (error) { failed = true; fail(error); }
-      };
-      root.querySelector('#loading').hidden = true;
-      requestAnimationFrame(loop);
-      window.__SHINKAI__ = Object.freeze({ snapshot: () => game.diagnostics() });
-      for (const type of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart']) document.addEventListener(type, e => e.preventDefault(), { passive: false });
-      root.querySelector('#view').addEventListener('webglcontextlost', e => { e.preventDefault(); failed = true; fail(new Error('The graphics context was lost. Reload to continue.')); });
-    } catch (error) { fail(error); }
-  }, 30);
+  const text = root.querySelector('#loading-text');
+  // A timer backs up requestAnimationFrame, which is paused in background tabs.
+  const paint = () => new Promise(resolve => { requestAnimationFrame(() => setTimeout(resolve, 0)); setTimeout(resolve, 120); });
+  const progress = async (label, percent) => { text.textContent = `${label}… ${percent}%`; await paint(); };
+  Game.create(root, progress).then(game => {
+    let failed = false;
+    const loop = now => {
+      if (failed) return;
+      try { game.frame(now); requestAnimationFrame(loop); } catch (error) { failed = true; fail(error); }
+    };
+    root.querySelector('#loading').hidden = true;
+    requestAnimationFrame(loop);
+    window.__SHINKAI__ = Object.freeze({ snapshot: () => game.diagnostics() });
+    for (const type of ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu', 'selectstart']) document.addEventListener(type, e => e.preventDefault(), { passive: false });
+    root.querySelector('#view').addEventListener('webglcontextlost', e => { e.preventDefault(); failed = true; fail(new Error('The graphics context was lost. Reload to continue.')); });
+  }).catch(fail);
 }
 boot();
