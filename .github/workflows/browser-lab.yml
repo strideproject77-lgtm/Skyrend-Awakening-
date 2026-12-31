@@ -3,13 +3,15 @@ name: SHINKAI Real Browser Gameplay Lab
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: shinkai-browser-lab
+  group: shinkai-browser-lab-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -22,7 +24,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+          cache: npm
+      - run: npm ci
       - name: Cache Blender and generated assets
         uses: actions/cache@v4
         with:
