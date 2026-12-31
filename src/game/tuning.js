@@ -16,6 +16,7 @@ export const SPOILERS = ['stock', 'lip', 'gt', 'timeattack'];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const round = (v, d = 3) => Number(v.toFixed(d));
 
+// Resample a gearbox to N forward ratios (5–8 speeds) keeping the overall spread.
 export function gearSet(count, baseGears = [3.2, 2.2, 1.65, 1.3, 1.07, 0.89, 0.76]) {
   const n = clamp(Math.round(count), 5, 8);
   const first = baseGears[0] * 1.04;
@@ -36,7 +37,6 @@ export function defaultTuningSetup(id, baseSpec = {}) {
     neon: true,
     neonColour: '#00f5ff',
     tint: 0.58,
-    headlight: 0,
     headlightColour: '#dff3ff',
     rimColour: '#cfd6de',
     rimSize: 0,
@@ -62,6 +62,7 @@ export function defaultTuningSetup(id, baseSpec = {}) {
   };
 }
 
+// Deep-merge a partial/legacy setup onto full defaults so old saves never break.
 export function normalizeSetup(id, partial, baseSpec = {}) {
   const d = defaultTuningSetup(id, baseSpec);
   if (!partial || typeof partial !== 'object') return d;
@@ -69,8 +70,9 @@ export function normalizeSetup(id, partial, baseSpec = {}) {
   out.upgrades = { ...d.upgrades, ...(partial.upgrades ?? {}) };
   out.tune = { ...d.tune, ...(partial.tune ?? {}) };
   const bg = baseGearsFor(baseSpec);
-  const rawGears = Array.isArray(out.tune.gears) && out.tune.gearsLen ? out.tune.gears : (Array.isArray(out.tune.gears) && out.tune.gears.length >= 5 ? out.tune.gears : bg);
+  const rawGears = Array.isArray(out.tune.gears) && out.tune.gears.length >= 5 ? out.tune.gears : bg;
   out.tune.gears = rawGears.slice(0, 8).map((g, i) => clamp(Number(g) || bg[Math.min(i, 4)] || 1, 0.4, 6));
+  while (out.tune.gears.length < 5) out.tune.gears.push(out.tune.gears[0] * 0.86 * (0.86 ** 0));
   while (out.tune.gears.length < 5) out.tune.gears.push(out.tune.gears[out.tune.gears.length - 1] * 0.86);
   out.tune.finalDrive = clamp(Number(out.tune.finalDrive) || 3.6, 2.0, 6.5);
   out.tune.shiftTime = clamp(Number(out.tune.shiftTime) || 0.18, 0.04, 0.6);
@@ -91,6 +93,7 @@ export function normalizeSetup(id, partial, baseSpec = {}) {
   return out;
 }
 
+// Build the physics-ready spec for a Vehicle from a base car spec + player setup.
 export function applySetupToSpec(baseSpec, rawSetup) {
   const setup = normalizeSetup(baseSpec.id, rawSetup, baseSpec);
   const u = setup.upgrades, t = setup.tune;
@@ -124,11 +127,12 @@ export function applySetupToSpec(baseSpec, rawSetup) {
     finalDrive: t.finalDrive,
     cda: baseSpec.cda * (setup.spoiler === 'timeattack' ? 1.1 : setup.spoiler === 'gt' ? 1.05 : 1),
     reverseRatio: baseSpec.reverseRatio ?? 3.2,
-    downforce: t.downforce + (setup === null ? 0 : setup.spoiler === 'gt' ? 0.45 : setup.spoiler === 'timeattack' ? 0.9 : setup.spoiler === 'lip' ? 0.12 : 0),
+    downforce: t.downforce + (setup.spoiler === 'gt' ? 0.45 : setup.spoiler === 'timeattack' ? 0.9 : setup.spoiler === 'lip' ? 0.12 : 0),
     maxSteer: baseSpec.maxSteer ?? 0.55
   };
 }
 
+// Forza-style Performance Index score (80..999) and class letter.
 export function performanceIndex(spec) {
   const pwr = spec.power / (spec.mass / 1000);
   const accel = Math.pow(Math.max(60, pwr), 1.08);
@@ -145,6 +149,7 @@ function curveTorque(spec, rpm) {
   return Math.max(0, Math.min(spec.torque * shape, spec.power * 1000 / Math.max(rpm * Math.PI / 30, 1)));
 }
 
+// Estimate 0–100 km/h (s), 0–200 km/h (s) and drag-limited top speed (km/h).
 export function performanceEstimates(baseSpec, rawSetup) {
   const spec = applySetupToSpec(baseSpec, rawSetup);
   const { pi, cls } = performanceIndex(spec);
@@ -172,7 +177,7 @@ export function performanceEstimates(baseSpec, rawSetup) {
   }
   let topV = 0;
   for (const gRatio of spec.gears.slice(-2)) {
-    for (let rpm = spec.redline * 0.75; rpm <= spec.redline; rpm += 40) {
+    for (let rpm = spec.reducedMax ?? (spec.redline * 0.75); rpm <= spec.redline; rpm += 40) {
       const vv = rpm * Math.PI / 30 / (gRatio * spec.finalDrive) * spec.wheelRF;
       const driveForce = curveTorque(spec, rpm) * gRatio * spec.finalDrive * 0.9 / spec.wheelRF;
       const drag = 0.5 * rho * spec.cda * vv * vv + spec.mass * g * 0.014;
@@ -190,15 +195,9 @@ export function performanceEstimates(baseSpec, rawSetup) {
     accel200: t200 ?? 30,
     topSpeedKmh: Math.round(topV * 3.6),
     gearsCount: spec.gears.length,
-    driveLabel: spec.drive ?? spec.drive,
+    driveLabel: spec.drive.toUpperCase(),
     upgradeMul: 1 + totalUpgradeLevels * 0.028
   };
 }
 
-export const TUNE_PRESETS = {
-  topSpeed: { label: 'Top Speed', apply: (s, base) => { s.tune.finalDrive = Math.max(2.4, base.finalDrive * 0.84); s.tune.gears = gearSet(s.tune.gears.length, base.gears).map((g, i, a) => round(g * (0.84 + 0.16 * (i / (a.length - 1))))); s.tune.downforce = Math.max(0, s.tune.downforce * 0.7); s.spoiler = 'lip'; } },
-  drag: { label: 'Drag / Launch', apply: (s, base) => { s.tune.finalDrive = Math.min(5.8, base.finalDrive * 1.24); s.tune.gears = gearSet(s.tune.gears.length, base.gears).map(g => round(g * 1.12)); s.tune.shiftTime = 0.07; s.tune.clutchLockRpm = 4200; s.tune.brakeBias = 0.6; } },
-  itest: null
-};
-// Fix: full presets object below
-TUNE_PRESETS.itest = null;
+export const TUNE_PRESETS_LOCAL = null;
