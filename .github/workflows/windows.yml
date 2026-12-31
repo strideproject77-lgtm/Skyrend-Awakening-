@@ -23,6 +23,17 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Install web dependencies
         run: npm install --no-audit --no-fund
+      - name: Install pinned Blender for Windows asset generation
+        shell: pwsh
+        run: |
+          $version = "4.5.18"
+          $archive = Join-Path $env:RUNNER_TEMP "blender-$version-windows-x64.zip"
+          $install = Join-Path $env:RUNNER_TEMP "shinkai-blender"
+          Invoke-WebRequest -Uri "https://download.blender.org/release/Blender4.5/blender-$version-windows-x64.zip" -OutFile $archive
+          Expand-Archive -Path $archive -DestinationPath $install -Force
+          $blender = Get-ChildItem -Path $install -Filter blender.exe -Recurse | Select-Object -First 1
+          if (-not $blender) { throw "Blender executable was not found after extraction." }
+          "BLENDER=$($blender.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Run unit tests
         run: npm test
       - name: Build relative-path desktop frontend
