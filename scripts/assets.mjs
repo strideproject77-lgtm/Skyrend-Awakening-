@@ -28,7 +28,13 @@ const specs = (await readdir(join(root, 'src/vehicle/cars'))).filter(f => f.ends
 const missing = [];
 for (const f of specs) if (!(await exists(join(root, 'public/assets/cars', f.replace('.json', '.glb'))))) missing.push(f);
 if (missing.length) {
-  const blender = execFileSync('bash', [join(root, 'scripts/blender.sh')], { encoding: 'utf8' }).trim();
+  let blender = process.env.BLENDER;
+  if (!blender) {
+    if (process.platform === 'win32') {
+      throw new Error('Windows car generation requires BLENDER to point to blender.exe.');
+    }
+    blender = execFileSync('bash', [join(root, 'scripts/blender.sh')], { encoding: 'utf8' }).trim();
+  }
   console.log(`assets: building ${missing.length} car(s) with ${blender}`);
   run(process.execPath, ['scripts/build-cars.mjs'], { BLENDER: blender });
 }
