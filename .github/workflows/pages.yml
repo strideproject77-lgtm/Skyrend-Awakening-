@@ -14,6 +14,9 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout main production source
         uses: actions/checkout@v4
@@ -48,8 +51,8 @@ jobs:
           if [ -d ../main-src/public/assets ]; then
             cp -a ../main-src/public/assets/. public/assets/
           fi
-          # The advanced branch imports a garage module that is absent from its tree.
-          # Reuse main's working game bootstrap; the actual Game/runtime modules remain from the advanced branch.
+          # The advanced branch references a garage module that is absent from its tree.
+          # Reuse main's working boot entrypoint; game/runtime modules still come from the advanced branch.
           cp ../main-src/src/main.js src/main.js
           npm install --no-audit --no-fund
           BASE_PATH=/Skyrend-Awakening-/advanced/ npm run build
@@ -67,6 +70,3 @@ jobs:
       - name: Deploy Pages
         id: deployment
         uses: actions/deploy-pages@v4
-        environment:
-          name: github-pages
-          url: ${{ steps.deployment.outputs.page_url }}
