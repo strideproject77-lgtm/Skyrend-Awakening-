@@ -1,6 +1,8 @@
 // Boot: load with a progress bar, then run the game on the renderer's animation loop.
 import { Game } from './game/game.js';
+import { initGarageUI } from './ui/garage.js';
 import './style.css';
+import './ui/modals.css';
 
 function boot() {
   const root = document.querySelector('#app');
@@ -18,6 +20,8 @@ function boot() {
   const t0 = performance.now();
   Game.create(root, progress).then(game => {
     root.querySelector('#loading').hidden = true;
+    game.garageUI = initGarageUI(game);
+    document.body.classList.toggle('weather-rain', game.profile.settings.weather === 'rain');
     root.querySelector('#title-car').textContent = game.visual ? `${game.profile.cars[game.profile.selected] ? '' : ''}${game.car.spec.maker} ${game.car.spec.model}` : '';
     document.body.classList.toggle('touch-device', game.input.isTouch);
     if (!game.params.has('debug')) game.hud.showScreen('title');
@@ -30,7 +34,7 @@ function boot() {
       try { game.frame(dt); } catch (error) { failed = true; fail(error); }
     });
     window.__SHINKAI__ = Object.freeze({ snapshot: () => game.diagnostics(), loadMs: performance.now() - t0 });
-    if (new URLSearchParams(location.search).has('debug')) window.__game = game; // inspection hook for the debug variants only
+    if (new URLSearchParams(location.search).has('debug')) window.__game = game;
     for (const type of ['gesturestart', 'dblclick', 'contextmenu', 'selectstart']) document.addEventListener(type, e => e.preventDefault(), { passive: false });
     root.querySelector('#view').addEventListener('webglcontextlost', e => { e.preventDefault(); failed = true; fail(new Error('The graphics context was lost. Reload to continue.')); });
   }).catch(fail);
