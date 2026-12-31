@@ -1,0 +1,12 @@
+[package]
+name = "shinkai-desktop"
+version = "0.3.0"
+description = "SHINKAI open-world driving simulator"
+authors = ["SHINKAI"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2" }
+
+[dependencies]
+tauri = { version = "2" }
