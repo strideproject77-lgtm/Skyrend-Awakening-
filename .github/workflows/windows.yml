@@ -1,6 +1,8 @@
 name: SHINKAI Windows Desktop
 
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -21,6 +23,8 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
       - name: Install web dependencies
         run: npm install --no-audit --no-fund
+      - name: Run unit tests
+        run: npm test
       - name: Build relative-path desktop frontend
         shell: pwsh
         run: |
@@ -29,7 +33,8 @@ jobs:
       - name: Install Tauri CLI
         run: cargo install tauri-cli --locked
       - name: Build Windows installers
-        run: cargo tauri build --manifest-path src-tauri/Cargo.toml --bundles nsis,msi
+        working-directory: src-tauri
+        run: cargo tauri build --bundles nsis,msi
       - name: Upload Windows installers
         uses: actions/upload-artifact@v4
         with:
