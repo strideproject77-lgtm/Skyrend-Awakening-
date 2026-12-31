@@ -4,8 +4,11 @@
 import { access, copyFile, mkdir, readdir } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname;
+// Convert file URLs with Node's platform-aware helper; URL.pathname produces
+// /C:/... on Windows and breaks every generated-asset path.
+const root = fileURLToPath(new URL('..', import.meta.url));
 const exists = p => access(p).then(() => true, () => false);
 const run = (cmd, args, env = {}) => execFileSync(cmd, args, { stdio: 'inherit', cwd: root, env: { ...process.env, ...env } });
 
