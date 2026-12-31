@@ -1,4 +1,4 @@
-name: Deploy SHINKAI Main + Advanced Preview
+name: Deploy SHINKAI Main
 on:
   push:
     branches: [main]
@@ -18,55 +18,27 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout main production source
+      - name: Checkout production main
         uses: actions/checkout@v4
         with:
           ref: main
-          path: main-src
-      - name: Checkout advanced game source
-        uses: actions/checkout@v4
-        with:
-          ref: racing-open-world-aaa
-          path: advanced-src
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            main-src/package-lock.json
-            advanced-src/package-lock.json
-      - name: Install and test main
-        working-directory: main-src
+      - name: Install and test
         run: |
-          npm install --no-audit --no-fund
+          npm ci
           npm test
-      - name: Build main production site
-        working-directory: main-src
+      - name: Build production site
         run: npm run build
-      - name: Prepare and build advanced preview
-        working-directory: advanced-src
-        run: |
-          mkdir -p public/assets
-          if [ -d ../main-src/public/assets ]; then
-            cp -a ../main-src/public/assets/. public/assets/
-          fi
-          # The advanced branch references a garage module that is absent from its tree.
-          # Reuse main's working boot entrypoint; game/runtime modules still come from the advanced branch.
-          cp ../main-src/src/main.js src/main.js
-          npm install --no-audit --no-fund
-          BASE_PATH=/Skyrend-Awakening-/advanced/ npm run build
-      - name: Assemble both sites without replacing production
-        run: |
-          mkdir -p publish/advanced
-          cp -a main-src/dist/. publish/
-          cp -a advanced-src/dist/. publish/advanced/
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: publish
+          path: dist
       - name: Deploy Pages
         id: deployment
         uses: actions/deploy-pages@v4
