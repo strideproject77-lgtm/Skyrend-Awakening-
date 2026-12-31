@@ -1,3 +1,12 @@
+triggering:
+  events:
+    - push
+    - pull_request
+  branch_patterns:
+    - pattern: main
+      include: true
+      source: true
+
 workflows:
   shinkai-ios-ipa:
     name: SHINKAI iOS IPA
