@@ -1,4 +1,4 @@
-name: Deploy SHINKAI Browser Build to GitHub Pages
+name: Deploy SHINKAI Main + Advanced Preview
 on:
   push:
     branches: [main]
@@ -11,26 +11,62 @@ concurrency:
   group: shinkai-pages
   cancel-in-progress: true
 jobs:
-  build:
+  build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout main production source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-src
+      - name: Checkout advanced game source
+        uses: actions/checkout@v4
+        with:
+          ref: racing-open-world-aaa
+          path: advanced-src
+      - name: Setup Node
+        uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Cache Blender and generated assets
-        uses: actions/cache@v4
+          cache: npm
+          cache-dependency-path: |
+            main-src/package-lock.json
+            advanced-src/package-lock.json
+      - name: Install and test main
+        working-directory: main-src
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+      - name: Build main production site
+        working-directory: main-src
+        run: npm run build
+      - name: Prepare and build advanced preview
+        working-directory: advanced-src
+        run: |
+          mkdir -p public/assets
+          if [ -d ../main-src/public/assets ]; then
+            cp -a ../main-src/public/assets/. public/assets/
+          fi
+          # The advanced branch imports a garage module that is absent from its tree.
+          # Reuse main's working game bootstrap; the actual Game/runtime modules remain from the advanced branch.
+          cp ../main-src/src/main.js src/main.js
+          npm install --no-audit --no-fund
+          BASE_PATH=/Skyrend-Awakening-/advanced/ npm run build
+      - name: Assemble both sites without replacing production
+        run: |
+          mkdir -p publish/advanced
+          cp -a main-src/dist/. publish/
+          cp -a advanced-src/dist/. publish/advanced/
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
-          path: |
-            ~/.cache/shinkai/blender
-            public/assets
-          key: assets-${{ runner.os }}-${{ hashFiles('scripts/carlib.py', 'scripts/build-cars.mjs', 'scripts/fetch-textures.mjs', 'scripts/blender.sh', 'src/vehicle/cars/*.json') }}
-      - run: npm install
-      - run: npm test
-      - run: npm run build
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
-      - uses: actions/deploy-pages@v4
+          path: publish
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        environment:
+          name: github-pages
+          url: ${{ steps.deployment.outputs.page_url }}
